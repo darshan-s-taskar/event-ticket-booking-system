@@ -1,9 +1,10 @@
 import request from "supertest";
-import { expect, test } from "vitest";
+import { expect } from "vitest";
+import { test } from "./helpers.ts";
 import { createApp } from "../src/app.ts";
 
-test("the Express app accepts JSON without starting the production server", async () => {
-  const app = createApp();
+test("the Express app accepts JSON without starting the production server", async ({ db }) => {
+  const app = createApp(db);
   app.post("/probe", (req, res) => {
     res.json({ received: req.body });
   });
