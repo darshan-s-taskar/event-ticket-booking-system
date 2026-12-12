@@ -10,7 +10,7 @@ const login = "/api/auth/login";
 const secret = randomBytes(32).toString("hex");
 
 test("registration returns a public user and stores independently salted scrypt hashes", async ({ db }) => {
-  const api = request(createApp(db));
+  const api = request(createApp(db, secret));
   const input = credentials();
   await api.post(register).send({ ...input, email: " Person@EXAMPLE.org " })
     .expect(201, { id: 1, email: input.email, role: "user" });
@@ -44,20 +44,20 @@ test.for([
   ["admin role", { role: "admin" }],
   ["admin flag", { isAdmin: true }],
 ] as const)("registration rejects %s without writing a user", async ([, changes], { db }) => {
-  const response = await request(createApp(db)).post(register)
+  const response = await request(createApp(db, secret)).post(register)
     .send({ ...credentials(), ...changes }).expect(400);
   expect(response.body).toEqual({ error: expect.any(String) });
   expect(db.prepare("SELECT id FROM users").get()).toBeUndefined();
 });
 
 test("missing and malformed JSON receive safe errors", async ({ db }) => {
-  const api = request(createApp(db));
+  const api = request(createApp(db, secret));
   await api.post(register).expect(400, { error: "Email and password are required." });
   await api.post(register).type("json").send("{").expect(400, { error: "Invalid JSON." });
 });
 
 test("a duplicate normalized email returns a conflict without replacing the first user", async ({ db }) => {
-  const api = request(createApp(db));
+  const api = request(createApp(db, secret));
   await api.post(register).send(credentials()).expect(201);
   const first = db.prepare("SELECT * FROM users").get();
   await api.post(register).send({ ...credentials(), email: " PERSON@example.org " })

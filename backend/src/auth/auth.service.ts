@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
-import { insertUser } from "./auth.repository.ts";
-import { hashPassword } from "./password.ts";
+import jwt from "jsonwebtoken";
+import { findAccount, insertUser } from "./auth.repository.ts";
+import { hashPassword, verifyPassword } from "./password.ts";
 
 export function parseCredentials(input: unknown) {
   if (!input || typeof input !== "object" || !("email" in input) || !("password" in input)) {
@@ -22,4 +23,16 @@ export function parseCredentials(input: unknown) {
 
 export async function register(db: DatabaseSync, email: string, password: string) {
   return insertUser(db, email, await hashPassword(password));
+}
+
+export async function login(db: DatabaseSync, secret: string, email: string, password: string) {
+  const account = findAccount(db, email);
+  const valid = await verifyPassword(password, account?.password_hash);
+  if (!account || !valid) return undefined;
+
+  const { id, role } = account;
+  const token = jwt.sign({}, secret, {
+    algorithm: "HS256", subject: String(id), expiresIn: "1h",
+  });
+  return { token, user: { id, email: account.email, role } };
 }

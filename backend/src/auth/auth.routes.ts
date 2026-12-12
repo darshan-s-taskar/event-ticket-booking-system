@@ -1,8 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Router } from "express";
-import { parseCredentials, register } from "./auth.service.ts";
+import { login, parseCredentials, register } from "./auth.service.ts";
 
-export function authRoutes(db: DatabaseSync) {
+export function authRoutes(db: DatabaseSync, secret: string) {
   const router = Router();
 
   router.post("/register", async (req, res) => {
@@ -17,6 +17,20 @@ export function authRoutes(db: DatabaseSync) {
       return;
     }
     res.status(201).json(user);
+  });
+
+  router.post("/login", async (req, res) => {
+    const input = parseCredentials(req.body);
+    if (input.error !== undefined) {
+      res.status(400).json({ error: input.error });
+      return;
+    }
+    const session = await login(db, secret, input.email, input.password);
+    if (!session) {
+      res.status(401).json({ error: "Invalid email or password." });
+      return;
+    }
+    res.json(session);
   });
 
   return router;

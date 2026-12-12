@@ -10,7 +10,7 @@ if (!jwtSecret || Buffer.byteLength(jwtSecret.trim()) < 32) {
 const defaultDatabasePath = fileURLToPath(new URL("../data/tickets.sqlite", import.meta.url));
 const database = openDatabase(process.env.DATABASE_PATH ?? defaultDatabasePath);
 const port = Number(process.env.PORT ?? "3000");
-const server = createApp(database).listen(port, "127.0.0.1");
+const server = createApp(database, jwtSecret).listen(port, "127.0.0.1");
 
 server.on("close", () => database.close());
 server.on("listening", () => {
