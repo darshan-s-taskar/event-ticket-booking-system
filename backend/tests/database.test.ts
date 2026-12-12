@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test as baseTest } from "vitest";
@@ -39,4 +40,23 @@ test("keeps schema changes isolated to the selected database file", ({ directory
   expect(
     second.prepare("SELECT name FROM sqlite_schema WHERE name = ?").get("isolation_probe"),
   ).toBeUndefined();
+});
+
+test("users survive reopening with a default role and constrained email and role", ({ directory }) => {
+  const filename = join(directory, "tickets.sqlite");
+  const hash = randomBytes(32).toString("hex");
+  {
+    using db = openDatabase(filename);
+    db.prepare("INSERT INTO users (email, password_hash) VALUES (?, ?)").run("one@example.org", hash);
+  }
+
+  using db = openDatabase(filename);
+  expect(db.prepare("SELECT * FROM users").get()).toEqual({
+    id: 1, email: "one@example.org", password_hash: hash, role: "user",
+  });
+  const insert = db.prepare("INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)");
+  expect(() => insert.run("ONE@example.org", hash, "user")).toThrow(/unique/i);
+  expect(() => insert.run("two@example.org", hash, "owner")).toThrow(/check/i);
+  expect(() => insert.run("two@example.org", null, "admin")).toThrow(/not null/i);
+  expect(insert.run("two@example.org", hash, "admin").changes).toBe(1);
 });
