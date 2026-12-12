@@ -35,6 +35,9 @@ test("registration returns a public user and stores independently salted scrypt 
 test.for([
   ["missing email", { email: undefined }],
   ["malformed email", { email: "bad address" }],
+  ["empty email segment", { email: "one..two@example.org" }],
+  ["invalid domain label", { email: "one@-invalid.example" }],
+  ["embedded null byte", { email: "one\u0000@example.org" }],
   ["non-string email", { email: 123 }],
   ["missing password", { password: undefined }],
   ["short password", { password: "x" }],
