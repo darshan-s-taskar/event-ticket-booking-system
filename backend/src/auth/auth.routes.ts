@@ -12,6 +12,10 @@ export function authRoutes(db: DatabaseSync) {
       return;
     }
     const user = await register(db, input.email, input.password);
+    if (!user) {
+      res.status(409).json({ error: "Email is already registered." });
+      return;
+    }
     res.status(201).json(user);
   });
 
