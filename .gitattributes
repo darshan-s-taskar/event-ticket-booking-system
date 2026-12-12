@@ -1,0 +1,2 @@
+# Preserve the original bytes of exported AI conversations.
+prompts/** -text
