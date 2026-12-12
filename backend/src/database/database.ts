@@ -5,5 +5,19 @@ import { DatabaseSync } from "node:sqlite";
 export function openDatabase(filename: string): DatabaseSync {
   const path = resolve(filename);
   mkdirSync(dirname(path), { recursive: true });
-  return new DatabaseSync(path);
+  const database = new DatabaseSync(path);
+  try {
+    database.exec(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin'))
+      ) STRICT
+    `);
+    return database;
+  } catch (error) {
+    database.close();
+    throw error;
+  }
 }
