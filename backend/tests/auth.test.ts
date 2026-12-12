@@ -52,3 +52,12 @@ test("missing and malformed JSON receive safe errors", async ({ db }) => {
   await api.post(register).expect(400, { error: "Email and password are required." });
   await api.post(register).type("json").send("{").expect(400, { error: "Invalid JSON." });
 });
+
+test("a duplicate normalized email returns a conflict without replacing the first user", async ({ db }) => {
+  const api = request(createApp(db));
+  await api.post(register).send(credentials()).expect(201);
+  const first = db.prepare("SELECT * FROM users").get();
+  await api.post(register).send({ ...credentials(), email: " PERSON@example.org " })
+    .expect(409, { error: "Email is already registered." });
+  expect(db.prepare("SELECT * FROM users").all()).toEqual([first]);
+});
