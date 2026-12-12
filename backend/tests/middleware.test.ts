@@ -5,6 +5,7 @@ import request from "supertest";
 import { expect } from "vitest";
 import { createApp } from "../src/app.ts";
 import { authenticate } from "../src/middleware/authenticate.ts";
+import { requireAdmin } from "../src/middleware/requireAdmin.ts";
 import { credentials, test } from "./helpers.ts";
 
 const secret = randomBytes(32).toString("hex");
@@ -12,6 +13,7 @@ const secret = randomBytes(32).toString("hex");
 function protectedApp(db: DatabaseSync) {
   const app = createApp(db, secret);
   app.get("/private", authenticate(db, secret), (_req, res) => res.json(res.locals.user));
+  app.get("/admin", authenticate(db, secret), requireAdmin, (_req, res) => res.sendStatus(204));
   return request(app);
 }
 
@@ -47,4 +49,18 @@ test.for([
   if (authorization) probe.set("Authorization", authorization);
   const response = await probe.expect(401);
   expect(response.body).toEqual({ error: "Authentication required." });
+});
+
+test("only the current admin role grants access, even when a token claims admin", async ({ db }) => {
+  const api = protectedApp(db);
+  await api.get("/admin").expect(401);
+  await api.post("/api/auth/register").send(credentials()).expect(201);
+  const token = jwt.sign({ sub: "1", role: "admin" }, secret, { expiresIn: "1h" });
+  const access = () => api.get("/admin").set("Authorization", `Bearer ${token}`);
+  await access().expect(403, { error: "Administrator access required." });
+  const changeRole = db.prepare("UPDATE users SET role = ? WHERE id = 1");
+  changeRole.run("admin");
+  await access().expect(204);
+  changeRole.run("user");
+  await access().expect(403);
 });
