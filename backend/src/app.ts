@@ -1,5 +1,7 @@
 import express from "express";
 
 export function createApp() {
-  return express();
+  const app = express();
+  app.use(express.json());
+  return app;
 }
