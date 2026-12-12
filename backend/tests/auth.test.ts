@@ -1,10 +1,13 @@
-import { scryptSync } from "node:crypto";
+import { randomBytes, scryptSync } from "node:crypto";
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import { expect } from "vitest";
 import { createApp } from "../src/app.ts";
 import { credentials, test } from "./helpers.ts";
 
 const register = "/api/auth/register";
+const login = "/api/auth/login";
+const secret = randomBytes(32).toString("hex");
 
 test("registration returns a public user and stores independently salted scrypt hashes", async ({ db }) => {
   const api = request(createApp(db));
@@ -61,3 +64,33 @@ test("a duplicate normalized email returns a conflict without replacing the firs
     .expect(409, { error: "Email is already registered." });
   expect(db.prepare("SELECT * FROM users").all()).toEqual([first]);
 });
+
+test("login verifies the password and issues a one-hour identity token", async ({ db }) => {
+  const api = request(createApp(db, secret));
+  const input = credentials();
+  const user = { id: 1, email: input.email, role: "user" };
+  await api.post(register).send(input).expect(201);
+  const response = await api.post(login).send({ ...input, email: " PERSON@example.org " }).expect(200);
+  expect(response.body).toEqual({ user, token: expect.any(String) });
+  const claims = jwt.verify(response.body.token, secret, { algorithms: ["HS256"] });
+  if (typeof claims === "string") throw new Error("Expected token claims");
+  expect(claims).toEqual({ sub: "1", iat: expect.any(Number), exp: expect.any(Number) });
+  expect(claims.exp! - claims.iat!).toBe(3600);
+});
+
+test("login gives the same safe failure for unknown users and incorrect passwords", async ({ db }) => {
+  const api = request(createApp(db, secret));
+  await api.post(register).send(credentials()).expect(201);
+  const error = { error: "Invalid email or password." };
+  await api.post(login).send(credentials()).expect(401, error);
+  await api.post(login).send({ ...credentials(), email: "missing@example.org" }).expect(401, error);
+});
+
+test.for([{}, { email: "bad" }, { password: false }, { role: "admin" }])(
+  "login rejects invalid input %j",
+  async (changes, { db }) => {
+    const response = await request(createApp(db, secret)).post(login)
+      .send(Object.keys(changes).length ? { ...credentials(), ...changes } : {}).expect(400);
+    expect(response.body).toEqual({ error: expect.any(String) });
+  },
+);
