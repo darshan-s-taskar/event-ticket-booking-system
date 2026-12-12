@@ -28,3 +28,27 @@ test("registration returns a public user and stores independently salted scrypt 
   }
   expect(salts.size).toBe(2);
 });
+
+test.for([
+  ["missing email", { email: undefined }],
+  ["malformed email", { email: "bad address" }],
+  ["non-string email", { email: 123 }],
+  ["missing password", { password: undefined }],
+  ["short password", { password: "x" }],
+  ["blank password", { password: " ".repeat(12) }],
+  ["non-string password", { password: [] }],
+  ["oversized password", { password: "x".repeat(129) }],
+  ["admin role", { role: "admin" }],
+  ["admin flag", { isAdmin: true }],
+] as const)("registration rejects %s without writing a user", async ([, changes], { db }) => {
+  const response = await request(createApp(db)).post(register)
+    .send({ ...credentials(), ...changes }).expect(400);
+  expect(response.body).toEqual({ error: expect.any(String) });
+  expect(db.prepare("SELECT id FROM users").get()).toBeUndefined();
+});
+
+test("missing and malformed JSON receive safe errors", async ({ db }) => {
+  const api = request(createApp(db));
+  await api.post(register).expect(400, { error: "Email and password are required." });
+  await api.post(register).type("json").send("{").expect(400, { error: "Invalid JSON." });
+});
