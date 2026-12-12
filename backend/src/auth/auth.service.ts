@@ -3,6 +3,18 @@ import jwt from "jsonwebtoken";
 import { findAccount, insertUser, type User } from "./auth.repository.ts";
 import { hashPassword, verifyPassword } from "./password.ts";
 
+function isValidEmail(email: string) {
+  if (email.length > 254) return false;
+  const [local, domain, extra] = email.split("@");
+  if (!domain || extra !== undefined || local.length > 64) return false;
+
+  const atom = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+$/;
+  const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+  return local.split(".").every((part) => atom.test(part))
+    && domain.includes(".")
+    && domain.split(".").every((part) => label.test(part));
+}
+
 export function parseCredentials(input: unknown) {
   if (!input || typeof input !== "object" || !("email" in input) || !("password" in input)) {
     return { error: "Email and password are required." };
@@ -11,7 +23,7 @@ export function parseCredentials(input: unknown) {
     return { error: "Only email and password are accepted." };
   }
   const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
-  if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
+  if (!isValidEmail(email)) {
     return { error: "Enter a valid email address." };
   }
   const { password } = input;
