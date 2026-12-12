@@ -11,10 +11,10 @@ export function findAccount(db: DatabaseSync, email: string) {
     .get(email) as (User & { password_hash: string }) | undefined;
 }
 
-export function insertUser(db: DatabaseSync, email: string, passwordHash: string): User | undefined {
+export function insertUser(db: DatabaseSync, email: string, passwordHash: string, role: User["role"]) {
   return db.prepare(`
-    INSERT INTO users (email, password_hash) VALUES (?, ?)
+    INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)
     ON CONFLICT(email) DO NOTHING
     RETURNING id, email, role
-  `).get(email, passwordHash) as User | undefined;
+  `).get(email, passwordHash, role) as User | undefined;
 }

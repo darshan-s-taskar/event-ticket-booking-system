@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Router } from "express";
-import { login, parseCredentials, register } from "./auth.service.ts";
+import { createAccount, login, parseCredentials } from "./auth.service.ts";
 
 export function authRoutes(db: DatabaseSync, secret: string) {
   const router = Router();
@@ -11,7 +11,7 @@ export function authRoutes(db: DatabaseSync, secret: string) {
       res.status(400).json({ error: input.error });
       return;
     }
-    const user = await register(db, input.email, input.password);
+    const user = await createAccount(db, input.email, input.password, "user");
     if (!user) {
       res.status(409).json({ error: "Email is already registered." });
       return;

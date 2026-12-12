@@ -10,6 +10,7 @@
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/server.js",
+    "create-admin": "node --env-file-if-exists=.env src/scripts/createAdmin.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { createApp } from "./app.ts";
 import { openDatabase } from "./database/database.ts";
 
@@ -7,8 +6,7 @@ if (!jwtSecret || Buffer.byteLength(jwtSecret.trim()) < 32) {
   throw new Error("JWT_SECRET must contain at least 32 bytes.");
 }
 
-const defaultDatabasePath = fileURLToPath(new URL("../data/tickets.sqlite", import.meta.url));
-const database = openDatabase(process.env.DATABASE_PATH ?? defaultDatabasePath);
+const database = openDatabase();
 const port = Number(process.env.PORT ?? "3000");
 const server = createApp(database, jwtSecret).listen(port, "127.0.0.1");
 

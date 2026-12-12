@@ -1,8 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 
-export function openDatabase(filename: string): DatabaseSync {
+const defaultPath = fileURLToPath(new URL("../../data/tickets.sqlite", import.meta.url));
+
+export function openDatabase(filename = process.env.DATABASE_PATH || defaultPath): DatabaseSync {
   const path = resolve(filename);
   mkdirSync(dirname(path), { recursive: true });
   const database = new DatabaseSync(path);
