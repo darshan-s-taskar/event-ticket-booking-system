@@ -1,10 +1,21 @@
 import type { DatabaseSync } from "node:sqlite";
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import { authRoutes } from "./auth/auth.routes.ts";
+
+const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error.type === "entity.parse.failed") {
+    res.status(400).json({ error: "Invalid JSON." });
+  } else if (error.type === "entity.too.large") {
+    res.status(413).json({ error: "Request body too large." });
+  } else {
+    res.status(500).json({ error: "Internal server error." });
+  }
+};
 
 export function createApp(db: DatabaseSync) {
   const app = express();
   app.use(express.json());
   app.use("/api/auth", authRoutes(db));
+  app.use(handleError);
   return app;
 }

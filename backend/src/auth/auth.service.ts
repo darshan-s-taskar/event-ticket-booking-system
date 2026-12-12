@@ -2,6 +2,24 @@ import type { DatabaseSync } from "node:sqlite";
 import { insertUser } from "./auth.repository.ts";
 import { hashPassword } from "./password.ts";
 
+export function parseCredentials(input: unknown) {
+  if (!input || typeof input !== "object" || !("email" in input) || !("password" in input)) {
+    return { error: "Email and password are required." };
+  }
+  if (Object.keys(input).some((key) => key !== "email" && key !== "password")) {
+    return { error: "Only email and password are accepted." };
+  }
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
+    return { error: "Enter a valid email address." };
+  }
+  const { password } = input;
+  if (typeof password !== "string" || !password.trim() || password.length < 8 || password.length > 128) {
+    return { error: "Use a nonblank password of 8 to 128 characters." };
+  }
+  return { email, password };
+}
+
 export async function register(db: DatabaseSync, email: string, password: string) {
-  return insertUser(db, email.trim().toLowerCase(), await hashPassword(password));
+  return insertUser(db, email, await hashPassword(password));
 }
