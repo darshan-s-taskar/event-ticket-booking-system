@@ -1,0 +1,30 @@
+import { scryptSync } from "node:crypto";
+import request from "supertest";
+import { expect } from "vitest";
+import { createApp } from "../src/app.ts";
+import { credentials, test } from "./helpers.ts";
+
+const register = "/api/auth/register";
+
+test("registration returns a public user and stores independently salted scrypt hashes", async ({ db }) => {
+  const api = request(createApp(db));
+  const input = credentials();
+  await api.post(register).send({ ...input, email: " Person@EXAMPLE.org " })
+    .expect(201, { id: 1, email: input.email, role: "user" });
+  await api.post(register).send({ ...input, email: "second@example.org" }).expect(201);
+
+  const rows = db.prepare("SELECT password_hash FROM users").all();
+  expect(rows).toHaveLength(2);
+  const salts = new Set<string>();
+  for (const row of rows) {
+    const [scheme, cost, block, parallelism, salt, key] = String(row.password_hash).split("$");
+    expect([scheme, cost, block, parallelism]).toEqual(["scrypt", "32768", "8", "3"]);
+    expect(salt).toMatch(/^[a-f0-9]{32}$/);
+    salts.add(salt);
+    const expected = scryptSync(input.password, Buffer.from(salt, "hex"), 64, {
+      N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024,
+    });
+    expect(key === expected.toString("hex")).toBe(true);
+  }
+  expect(salts.size).toBe(2);
+});
