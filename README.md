@@ -214,15 +214,16 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs/test-reports
 
 ## My AI Usage
 
-**ChatGPT** helped interpret the assignment, compare technology choices and
-prepare the development guidelines.
+**ChatGPT** helped me interpret the assessment requirements, compare technology choices, plan the development workflow and review implementation decisions.
 
-**OpenAI Codex** helped implement and test the backend and frontend, debug
-issues, run clean installs and Chrome checks, and prepare screenshots and
-the Vitest reports. The candidate reviewed each milestone. Failing tests,
-regression runs and browser checks were used to verify changes, including
-transaction rollback and local-time validation. AI-assisted commits carry
-co-author trailers. Original conversation exports are kept separately for
-privacy review before inclusion in `prompts/`.
+**OpenAI Codex** helped me implement and test the backend and frontend, debug issues, perform clean installations, conduct browser checks and generate screenshots and Vitest reports.
 
-**Personal reflection** is pending the candidate's review.
+I reviewed each development milestone and verified changes through failing tests, regression tests and browser checks. AI-assisted commits include the required co-author trailers.
+
+**Personal Reflection**
+
+Using AI alongside TDD helped me understand the importance of writing meaningful tests, maintaining clean code and separating responsibilities. I learned how to handle edge cases involving authentication, booking transactions and concurrency.
+
+AI helped me work more efficiently, but its suggestions still required careful review and verification. This experience reinforced the importance of understanding the implementation rather than blindly accepting generated code.
+
+The original OpenAI Codex conversation history is included in `prompts/`, with permitted privacy redactions.
