@@ -142,6 +142,60 @@ test("search without filters returns the same upcoming results as the listing", 
   await api.get(path + "/search").set("Authorization", user).expect(200, listing.body);
 });
 
+const { availableSeats: initialSeats, ...eventDetails } = event;
+
+test("update requires authentication and admin rights on the actual route", async ({ db }) => {
+  const { api, user } = eventApi(db);
+  const existing = seedEvent(db, event.eventCode);
+  await api.put(path + "/" + existing.id).send(eventDetails).expect(401);
+  await api.put(path + "/" + existing.id).set("Authorization", user).send(eventDetails).expect(403);
+  expect(db.prepare("SELECT available_seats FROM events").get()).toEqual({ available_seats: initialSeats });
+});
+
+test("update can retain its own code or adopt a new one while preserving seats", async ({ db }) => {
+  const { api, admin } = eventApi(db);
+  const existing = seedEvent(db, event.eventCode, { availableSeats: 7 });
+  const details = {
+    eventCode: " jazz-1 ", name: "Afternoon Session", venue: "New Hall", category: "Theatre",
+    startsAt: "2030-06-11T19:30:00+05:30", ticketPrice: "200.01",
+  };
+  const expected = { ...existing, ...details, eventCode: event.eventCode, startsAt: "2030-06-11T14:00:00.000Z" };
+  await api.put(path + "/" + existing.id).set("Authorization", admin).send(details).expect(200, expected);
+  await api.put(path + "/" + existing.id).set("Authorization", admin)
+    .send({ ...details, eventCode: "new-1" }).expect(200, { ...expected, eventCode: "NEW-1" });
+});
+
+test("update rejects another event's normalized code and leaves both rows unchanged", async ({ db }) => {
+  const { api, admin } = eventApi(db);
+  const existing = seedEvent(db, event.eventCode);
+  seedEvent(db, "TAKEN");
+  const read = db.prepare("SELECT * FROM events ORDER BY id");
+  const before = read.all();
+  await api.put(path + "/" + existing.id).set("Authorization", admin)
+    .send({ ...eventDetails, eventCode: " taken ", name: "After" }).expect(409, { error: "Event code is already in use." });
+  expect(read.all()).toEqual(before);
+});
+
+test.for([{ availableSeats: 20 }, { venue: "" }, { startsAt: "invalid" }, { ticketPrice: "NaN" }])(
+  "update rejects invalid details %j without modifying the event",
+  async (changes, { db }) => {
+    const { api, admin } = eventApi(db);
+    const existing = seedEvent(db, event.eventCode);
+    const read = db.prepare("SELECT * FROM events");
+    const before = read.get();
+    const response = await api.put(path + "/" + existing.id).set("Authorization", admin)
+      .send({ ...eventDetails, name: "After", ...changes }).expect(400);
+    expect(response.body).toEqual({ error: expect.any(String) });
+    expect(read.get()).toEqual(before);
+  },
+);
+
+test("update rejects malformed IDs and returns 404 for a missing event", async ({ db }) => {
+  const { api, admin } = eventApi(db);
+  await api.put(path + "/1.5").set("Authorization", admin).send(eventDetails).expect(400);
+  await api.put(path + "/1").set("Authorization", admin).send(eventDetails).expect(404, { error: "Event not found." });
+});
+
 test("create persists a normalized code, UTC start, integer price and seat count", async ({ db }) => {
   const { api, admin } = eventApi(db);
   await api.post(path).set("Authorization", admin)
