@@ -2,14 +2,23 @@ import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./api";
 import { parsePrice } from "./price";
 
+export type EventInput = Omit<UpcomingEvent, "id" | "availableSeats"> & { availableSeats?: number };
+
+function localStart(date: Date) {
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, -1);
+}
+
 type Props = {
+  event?: UpcomingEvent;
   busy: boolean;
   error: string;
   cancel: () => void;
-  save: (data: Omit<UpcomingEvent, "id">) => void;
+  save: (data: EventInput) => void;
 };
 
-export function EventForm({ busy, error, cancel, save }: Props) {
+export function EventForm({ event, busy, error, cancel, save }: Props) {
+  const initialStart = event && localStart(new Date(event.startsAt));
   const [validation, setValidation] = useState("");
 
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -23,7 +32,7 @@ export function EventForm({ busy, error, cancel, save }: Props) {
     const ticketPrice = text("ticketPrice");
     const start = new Date(text("startsAt"));
     const seats = text("availableSeats");
-    if (!eventCode || !name || !venue || !category || !text("startsAt") || !ticketPrice || !seats) {
+    if (!eventCode || !name || !venue || !category || !text("startsAt") || !ticketPrice || (!event && !seats)) {
       return setValidation("All event fields are required.");
     }
     if (!Number.isFinite(start.getTime()) || start.getFullYear() > 9999) {
@@ -32,31 +41,35 @@ export function EventForm({ busy, error, cancel, save }: Props) {
     if (!Number.isSafeInteger(parsePrice(ticketPrice))) {
       return setValidation("Use a nonnegative ticket price within the supported range with up to two decimal places.");
     }
-    if (!/^\d+$/.test(seats) || !Number.isSafeInteger(Number(seats))) {
+    if (!event && (!/^\d+$/.test(seats) || !Number.isSafeInteger(Number(seats)))) {
       return setValidation("Available seats must be a whole number from 0 to 9007199254740991.");
     }
     setValidation("");
-    save({ eventCode, name, venue, category, startsAt: start.toISOString(), ticketPrice, availableSeats: Number(seats) });
+    // Keep the original instant for unchanged local times, including a repeated hour during DST.
+    const startsAt = event && localStart(start) === initialStart ? event.startsAt : start.toISOString();
+    const details = { eventCode, name, venue, category, startsAt, ticketPrice };
+    save(event ? details : { ...details, availableSeats: Number(seats) });
   }
 
   return (
     <section className="editor">
-      <h1>New event</h1>
+      <h1>{event ? "Edit event" : "New event"}</h1>
       <p>All fields are required. Enter the start in your local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}).</p>
       <form onSubmit={submit} noValidate>
         <fieldset className="event-fields" disabled={busy}>
-          <label>Event code<input autoFocus required name="eventCode" placeholder="JAZZ-26" /></label>
-          <label>Event title<input required name="name" /></label>
-          <label>Event venue<input required name="venue" /></label>
-          <label>Event category<input required name="category" /></label>
-          <label>Local start<input required name="startsAt" type="datetime-local" step="any" /></label>
-          <label>Ticket price (₹)<input required name="ticketPrice" inputMode="decimal" placeholder="0.00" /></label>
-          <label>Available seats<input required name="availableSeats" inputMode="numeric" /></label>
+          <label>Event code<input autoFocus required name="eventCode" defaultValue={event?.eventCode} placeholder="JAZZ-26" /></label>
+          <label>Event title<input required name="name" defaultValue={event?.name} /></label>
+          <label>Event venue<input required name="venue" defaultValue={event?.venue} /></label>
+          <label>Event category<input required name="category" defaultValue={event?.category} /></label>
+          <label>Local start<input required name="startsAt" type="datetime-local" step="any" defaultValue={initialStart} /></label>
+          <label>Ticket price (₹)<input required name="ticketPrice" defaultValue={event?.ticketPrice} inputMode="decimal" placeholder="0.00" /></label>
+          {event ? <p>Seat inventory stays unchanged. Use Add seats to increase availability.</p>
+            : <label>Available seats<input required name="availableSeats" inputMode="numeric" /></label>}
         </fieldset>
         {(validation || error) && <p role="alert">{validation || error}</p>}
         <div className="actions">
           <button type="button" className="outline-btn" onClick={cancel} disabled={busy}>Cancel</button>
-          <button className="primary" disabled={busy}>{busy ? "Saving…" : "Create event"}</button>
+          <button className="primary" disabled={busy}>{busy ? "Saving…" : event ? "Save changes" : "Create event"}</button>
         </div>
       </form>
     </section>
