@@ -252,3 +252,24 @@ test("deletion conflict explains that confirmed and cancelled bookings both prev
   expect(screen.queryByRole("button", { name: "Confirm deletion" })).toBeNull();
   expect(button("Delete")).toBeEnabled();
 });
+
+test.each([401, 403, 404])("admin write handles HTTP %i without leaving stale controls", async status => {
+  const { user, fetcher } = await manage();
+  await user.click(button("Edit"));
+  fetcher.mockResolvedValueOnce(json({ error: "Request denied." }, status));
+  await user.click(button("Save changes"));
+  const message = await screen.findByRole("alert");
+  if (status === 401) {
+    expect(message).toHaveTextContent(/sign in again/i);
+    expect(screen.queryByRole("navigation")).toBeNull();
+  } else if (status === 403) {
+    expect(message).toHaveTextContent(/administrator access/i);
+    expect(screen.queryByRole("button", { name: "Manage events" })).toBeNull();
+    expect(button("My bookings")).toBeEnabled();
+  } else {
+    expect(message).toHaveTextContent(/no longer available/i);
+    expect(await screen.findByText("No upcoming events.")).toBeVisible();
+    expect(button("New event")).toBeEnabled();
+  }
+  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+});
