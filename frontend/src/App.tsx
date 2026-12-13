@@ -4,31 +4,38 @@ import { customerApi, type CustomerApi, type Session } from "./api";
 import { Events } from "./Events";
 import { Auth } from "./Auth";
 import { History } from "./History";
+import { AdminEvents } from "./AdminEvents";
+
+type Page = "Events" | "My bookings" | "Manage events";
+type LoginState = { api?: CustomerApi; expired?: boolean; admin?: boolean };
 
 export function App() {
-  const [{ api, expired }, setSession] = useState<{ api?: CustomerApi; expired?: boolean }>({});
+  const [{ api, expired, admin }, setSession] = useState<LoginState>({});
   const [busy, setBusy] = useState(false);
-  const [history, setHistory] = useState(false);
+  const [page, setPage] = useState<Page>("Events");
 
-  function login({ token }: Session) {
-    setHistory(false);
+  function login({ token, user }: Session) {
+    setPage("Events");
     const client = customerApi(token, () => {
       setSession(current => current.api === client ? { expired: true } : current);
     });
-    setSession({ api: client });
+    setSession({ api: client, admin: user.role === "admin" });
   }
 
   if (!api) return <Auth onLogin={login} expired={Boolean(expired)} />;
+  const pages: Page[] = ["Events", "My bookings"];
+  if (admin) pages.push("Manage events");
+  const props = { api, busy, setBusy };
   return (
     <>
       <header>
         <div className="wrap">
           <Brand />
           <nav aria-label="Customer">
-            <button disabled={busy} aria-current={!history ? "page" : undefined}
-              onClick={() => setHistory(false)}>Events</button>
-            <button disabled={busy} aria-current={history ? "page" : undefined}
-              onClick={() => setHistory(true)}>My bookings</button>
+            {pages.map(item => (
+              <button key={item} disabled={busy} aria-current={page === item ? "page" : undefined}
+                onClick={() => setPage(item)}>{item}</button>
+            ))}
           </nav>
           <button className="logout" disabled={busy} onClick={() => setSession({})}>
             <Icon name="logout" /> Log out
@@ -36,8 +43,9 @@ export function App() {
         </div>
       </header>
       <main className="wrap dashboard">
-        {history ? <History api={api} busy={busy} setBusy={setBusy} />
-          : <Events api={api} busy={busy} setBusy={setBusy} />}
+        {page === "My bookings" && <History {...props} />}
+        {page === "Events" && <Events {...props} />}
+        {page === "Manage events" && admin && <AdminEvents {...props} />}
       </main>
     </>
   );
