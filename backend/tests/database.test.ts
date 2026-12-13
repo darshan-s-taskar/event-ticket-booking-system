@@ -84,3 +84,34 @@ test("events persist all required fields with database constraints", ({ director
   expect(() => write.run("MUSIC-2", ...values.slice(1, 5), 0, -1)).toThrow(/check/i);
   expect(() => write.run("MUSIC-2", null, ...values.slice(2))).toThrow(/not null/i);
 });
+
+test("bookings persist with constrained quantities, totals, statuses and references", ({ directory }) => {
+  const filename = join(directory, "tickets.sqlite");
+  const insert = `
+    INSERT INTO bookings (user_id, event_id, tickets, total_price_paise, booked_at, status)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `;
+  const bookedAt = Date.parse("2030-06-01T12:00:00Z");
+  {
+    using db = openDatabase(filename);
+    db.prepare("INSERT INTO users (email, password_hash) VALUES (?, ?)").run("a@example.org", "unused");
+    db.exec(`
+      INSERT INTO events (event_code, name, venue, category, starts_at, ticket_price_paise, available_seats)
+      VALUES ('LIVE', 'Show', 'Hall', 'Concert', 2000000000000, 1001, 10)
+    `);
+    db.prepare(insert).run(1, 1, 2, 2002, bookedAt, "confirmed");
+  }
+
+  using db = openDatabase(filename);
+  expect(db.prepare("SELECT * FROM bookings").get()).toEqual({
+    id: 1, user_id: 1, event_id: 1, tickets: 2, total_price_paise: 2002,
+    booked_at: bookedAt, status: "confirmed",
+  });
+  const write = db.prepare(insert);
+  expect(() => write.run(2, 1, 1, 1001, bookedAt, "confirmed")).toThrow(/foreign key/i);
+  expect(() => write.run(1, 2, 1, 1001, bookedAt, "confirmed")).toThrow(/foreign key/i);
+  expect(() => write.run(1, 1, 0, 0, bookedAt, "confirmed")).toThrow(/check/i);
+  expect(() => write.run(1, 1, 1, -1, bookedAt, "confirmed")).toThrow(/check/i);
+  expect(() => write.run(1, 1, 1, 1001, bookedAt, "pending")).toThrow(/check/i);
+  expect(write.run(1, 1, 1, 0, bookedAt, "cancelled").changes).toBe(1);
+});
