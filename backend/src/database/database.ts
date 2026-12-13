@@ -8,7 +8,7 @@ const defaultPath = fileURLToPath(new URL("../../data/tickets.sqlite", import.me
 export function openDatabase(filename = process.env.DATABASE_PATH || defaultPath): DatabaseSync {
   const path = resolve(filename);
   mkdirSync(dirname(path), { recursive: true });
-  const database = new DatabaseSync(path);
+  const database = new DatabaseSync(path, { timeout: 2000 });
   try {
     database.exec(`
       CREATE TABLE IF NOT EXISTS users (
