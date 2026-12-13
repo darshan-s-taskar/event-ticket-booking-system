@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { account, json, pendingResponse, session, show, signIn, start } from "./helpers";
 
@@ -48,18 +48,14 @@ async function newEvent() {
   const { user } = context;
   await user.click(button("New event"));
   const field = (name: string) => screen.getByLabelText(name);
-  const fill = async (name: string, value: string) => {
-    await user.clear(field(name));
-    await user.click(field(name));
-    await user.paste(value);
-  };
-  await fill("Event code", "SKY-1");
-  await fill("Event title", "Skyline");
-  await fill("Event venue", "Town Hall");
-  await fill("Event category", "Theatre");
+  const fill = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+  fill("Event code", "SKY-1");
+  fill("Event title", "Skyline");
+  fill("Event venue", "Town Hall");
+  fill("Event category", "Theatre");
   await user.type(field("Local start"), "2099-01-20T19:05");
-  await fill("Ticket price (₹)", "100.10");
-  await fill("Available seats", "0");
+  fill("Ticket price (₹)", "100.10");
+  fill("Available seats", "0");
   return { ...context, field, fill };
 }
 
@@ -94,8 +90,8 @@ test("create retains entries on a duplicate code and allows correction", async (
   await user.click(button("Create event"));
   expect(await screen.findByRole("alert")).toHaveTextContent(/code is already in use/i);
   expect(field("Event title")).toHaveValue("Skyline");
-  await fill("Event code", "SKY-2");
-  await fill("Ticket price (₹)", "0");
+  fill("Event code", "SKY-2");
+  fill("Ticket price (₹)", "0");
   fetcher.mockResolvedValueOnce(json(show, 201));
   await user.click(button("Create event"));
   expect(JSON.parse(String(fetcher.mock.calls[4][1]?.body))).toMatchObject({ eventCode: "SKY-2", ticketPrice: "0" });
@@ -106,19 +102,19 @@ test("create rejects missing fields, invalid prices and unsafe or fractional sea
   const submit = button("Create event");
   for (const name of ["Event code", "Event title", "Event venue", "Event category", "Local start"]) {
     const previous = (field(name) as HTMLInputElement).value;
-    await user.clear(field(name));
+    fill(name, "");
     await user.click(submit);
     expect(screen.getByRole("alert")).toHaveTextContent(/required/i);
-    await user.type(field(name), previous);
+    fill(name, previous);
   }
   for (const price of ["-1", "10.001", "90071992547409.92"]) {
-    await fill("Ticket price (₹)", price);
+    fill("Ticket price (₹)", price);
     await user.click(submit);
     expect(screen.getByRole("alert")).toHaveTextContent(/price/i);
   }
-  await fill("Ticket price (₹)", "0");
+  fill("Ticket price (₹)", "0");
   for (const seats of ["-1", "1.5", "9007199254740992"]) {
-    await fill("Available seats", seats);
+    fill("Available seats", seats);
     await user.click(submit);
     expect(screen.getByRole("alert")).toHaveTextContent(/seat/i);
   }
