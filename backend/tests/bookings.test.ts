@@ -1,4 +1,8 @@
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
+import { Worker } from "node:worker_threads";
+import { openDatabase } from "../src/database/database.ts";
 import type { DatabaseSync } from "node:sqlite";
 import jwt from "jsonwebtoken";
 import request from "supertest";
@@ -265,4 +269,61 @@ test("capacity excludes cancelled bookings from the reservation", async ({ db })
   await api.post(cancel).set("Authorization", owner).expect(200);
   await api.post("/api/events/1/add-seats").set("Authorization", admin).send({ seats: 1 }).expect(200);
   expect(inventory(db)).toBe(Number.MAX_SAFE_INTEGER);
+});
+
+async function compete(db: DatabaseSync, secret: string, tokens: string[], path: string, body?: object) {
+  const workers = tokens.map((token) => new Worker(new URL("./bookingWorker.ts", import.meta.url), {
+    execArgv: [],
+    workerData: { filename: db.location(), secret, time: start - 1, token, path, body },
+  }));
+  try {
+    const ready = await Promise.all(workers.map((worker) => once(worker, "message")));
+    expect(ready).toEqual([["ready"], ["ready"]]);
+    // Hold the writer lock until both independent HTTP servers receive their requests.
+    db.exec("BEGIN IMMEDIATE");
+    const results = await Promise.all(workers.map(async (worker) => {
+      const entered = once(worker, "message");
+      worker.postMessage("go");
+      expect(await entered).toEqual(["entered"]);
+      return { status: once(worker, "message") };
+    }));
+    const responses = Promise.all(results.map((result) => result.status));
+    await delay(150);
+    db.exec("COMMIT");
+    return (await responses).map(([status]) => status).sort();
+  } finally {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    await Promise.all(workers.map((worker) => worker.terminate()));
+  }
+}
+
+test("concurrent buyers cannot oversell the last seat", async ({ db }) => {
+  const { secret, owner, other } = setup(db, 1);
+  expect(await compete(db, secret, [owner, other], book, { tickets: 1 })).toEqual([201, 409]);
+  expect(inventory(db)).toBe(0);
+  expect(records(db)).toHaveLength(1);
+  expect(records(db)[0]).toMatchObject({ tickets: 1, status: "confirmed", total_price_paise: 1001 });
+}, 15000);
+
+test("concurrent cancellations restore the booked seats only once", async ({ db }) => {
+  const { api, secret, owner } = setup(db);
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201);
+  expect(await compete(db, secret, [owner, owner], cancel)).toEqual([200, 409]);
+  expect(inventory(db)).toBe(3);
+  expect(records(db).map((row) => row.status)).toEqual(["cancelled"]);
+}, 15000);
+
+test("concurrent writes report a bounded busy failure without modifying data", async ({ db }) => {
+  const { api, owner } = setup(db);
+  using lock = openDatabase(db.location()!);
+  db.exec("PRAGMA busy_timeout = 20");
+  lock.exec("BEGIN IMMEDIATE");
+  try {
+    await api.post(book).set("Authorization", owner).send({ tickets: 2 })
+      .expect(503, { error: "Database busy. Please try again." });
+  } finally {
+    lock.exec("ROLLBACK");
+  }
+  expect(inventory(db)).toBe(3);
+  expect(records(db)).toEqual([]);
 });
