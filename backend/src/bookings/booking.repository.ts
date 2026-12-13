@@ -22,8 +22,8 @@ export function inTransaction<T>(db: DatabaseSync, operation: () => T): T {
 }
 
 export function findEvent(db: DatabaseSync, eventId: number) {
-  return db.prepare("SELECT ticket_price_paise FROM events WHERE id = ?").get(eventId) as
-    { ticket_price_paise: number } | undefined;
+  return db.prepare("SELECT ticket_price_paise, starts_at, available_seats FROM events WHERE id = ?")
+    .get(eventId) as { ticket_price_paise: number; starts_at: number; available_seats: number } | undefined;
 }
 
 export function deductSeats(db: DatabaseSync, eventId: number, tickets: number) {

@@ -28,6 +28,12 @@ export function bookEvent(db: DatabaseSync, now: () => number): RequestHandler<{
       res.status(400).json({ error: "Provide a positive whole number in the tickets field." });
     } else if (result === "missing-event") {
       res.status(404).json({ error: "Event not found." });
+    } else if (result === "started") {
+      res.status(409).json({ error: "Event has already started." });
+    } else if (result === "insufficient-seats") {
+      res.status(409).json({ error: "Not enough seats available." });
+    } else if (result === "total-overflow") {
+      res.status(409).json({ error: "Booking total exceeds the supported limit." });
     } else {
       res.status(201).json(bookingResponse(result));
     }

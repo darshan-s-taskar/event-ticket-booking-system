@@ -15,7 +15,11 @@ export function bookTickets(db: DatabaseSync, userId: number, eventId: number, b
     if (!event) return "missing-event" as const;
 
     const bookedAt = now();
+    if (event.starts_at <= bookedAt) return "started" as const;
+    if (tickets > event.available_seats) return "insufficient-seats" as const;
     const total = tickets * event.ticket_price_paise;
+    if (!Number.isSafeInteger(total)) return "total-overflow" as const;
+
     deductSeats(db, eventId, tickets);
     return insertBooking(db, userId, eventId, tickets, total, bookedAt);
   });
