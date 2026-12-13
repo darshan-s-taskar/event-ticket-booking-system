@@ -184,3 +184,58 @@ h2 { font-weight: 700; letter-spacing: -.035em; line-height: 1.2; font-size: 1.5
   #filters:not([hidden]) { grid-template-columns: 1fr; }
   .search-bar .primary, .search-bar .outline-btn { padding: 0 6px; }
 }
+
+/* Event management */
+.manage-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.manage-heading h1 { margin: 0; }
+.manage-heading .primary { flex-shrink: 0; }
+.manage-heading svg { width: 19px; height: 19px; }
+.managed { grid-template-columns: 98px minmax(0, 1fr) minmax(410px, 39%); }
+.managed .stub { gap: 10px; }
+.managed .cost { margin-right: auto; min-width: 0; }
+.managed .outline-btn { padding-inline: 14px; min-height: 44px; }
+.managed .link { color: #9b3024; }
+.managed button { font-size: .94rem; flex-shrink: 0; }
+.editor { margin-inline: auto; max-width: 800px; overflow-wrap: anywhere; }
+.editor.compact { max-width: 570px; }
+.editor h1 { margin-bottom: 12px; }
+.editor p:not([role]) { color: var(--muted); }
+.editor form, .confirmation {
+  margin-top: 24px;
+  background: white;
+  padding: clamp(20px, 3vw, 34px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 2px 3px #342c0c05;
+}
+.event-fields { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.event-fields > :first-child { grid-column: 1 / -1; }
+.event-fields p { font-size: .92rem; align-self: center; }
+.editor input { margin-top: 7px; }
+.actions { display: flex; justify-content: end; gap: 12px; margin-top: 26px; border-top: 1px solid var(--line); padding-top: 22px; }
+@media (max-width: 1000px) {
+  .managed { grid-template-columns: 94px minmax(0, 1fr); }
+  .managed .stub {
+    grid-column: 1 / -1;
+    border: 0;
+    border-top: 2px dashed var(--line);
+    min-height: 0;
+    padding: 14px 18px;
+  }
+  .managed .date-stub { border-radius: 17px 0 0; }
+  .managed button { min-width: 0; }
+}
+@media (max-width: 640px) {
+  .manage-heading { flex-wrap: wrap; margin-bottom: 20px; }
+  .manage-heading .primary { padding-inline: 16px; }
+  .managed { grid-template-columns: 68px minmax(0, 1fr); }
+  .managed .stub { flex-wrap: wrap; gap: 8px; }
+  .managed .cost { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .managed .outline-btn { flex: 1; padding-inline: 8px; }
+  .managed .link { padding-inline: 6px; }
+  .event-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .editor input { max-width: 100%; }
+  .actions { flex-wrap: wrap; }
+  .actions button { padding-inline: 12px; flex: 1 0 auto; }
+  nav:has(button:nth-child(3)) { justify-content: space-between; gap: 8px; font-size: .92rem; }
+}

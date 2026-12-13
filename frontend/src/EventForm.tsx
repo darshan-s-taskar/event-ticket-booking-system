@@ -57,10 +57,10 @@ export function EventForm({ event, busy, error, cancel, save }: Props) {
       <p>All fields are required. Enter the start in your local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}).</p>
       <form onSubmit={submit} noValidate>
         <fieldset className="event-fields" disabled={busy}>
-          <label>Event code<input autoFocus required name="eventCode" defaultValue={event?.eventCode} placeholder="JAZZ-26" /></label>
-          <label>Event title<input required name="name" defaultValue={event?.name} /></label>
-          <label>Event venue<input required name="venue" defaultValue={event?.venue} /></label>
+          <label>Event title<input autoFocus required name="name" defaultValue={event?.name} /></label>
+          <label>Event code<input required name="eventCode" defaultValue={event?.eventCode} placeholder="JAZZ-26" /></label>
           <label>Event category<input required name="category" defaultValue={event?.category} /></label>
+          <label>Event venue<input required name="venue" defaultValue={event?.venue} /></label>
           <label>Local start<input required name="startsAt" type="datetime-local" step="any" defaultValue={initialStart} /></label>
           <label>Ticket price (₹)<input required name="ticketPrice" defaultValue={event?.ticketPrice} inputMode="decimal" placeholder="0.00" /></label>
           {event ? <p>Seat inventory stays unchanged. Use Add seats to increase availability.</p>

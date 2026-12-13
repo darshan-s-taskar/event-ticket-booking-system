@@ -97,13 +97,15 @@ export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
         <section className="editor compact">
           <h1>Delete {action.event.name}?</h1>
           <p>{action.event.eventCode} · {action.event.venue}</p>
-          <p>This permanently removes the event. You cannot undo this action.</p>
-          {error && <p role="alert">{error}</p>}
-          <div className="actions">
-            <button className="outline-btn" autoFocus disabled={busy} onClick={form.cancel}>Keep event</button>
-            <button className="danger" disabled={busy} onClick={() => remove(action.event)}>
-              {busy ? "Deleting…" : "Confirm deletion"}
-            </button>
+          <div className="confirmation">
+            <p>This permanently removes the event. You cannot undo this action.</p>
+            {error && <p role="alert">{error}</p>}
+            <div className="actions">
+              <button className="outline-btn" autoFocus disabled={busy} onClick={form.cancel}>Keep event</button>
+              <button className="danger" disabled={busy} onClick={() => remove(action.event)}>
+                {busy ? "Deleting…" : "Confirm deletion"}
+              </button>
+            </div>
           </div>
         </section>
       )}
@@ -112,7 +114,12 @@ export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
       <div hidden={Boolean(action)}>
         <div className="manage-heading">
           <h1>Manage events</h1>
-          <button className="primary" onClick={e => open(e.currentTarget, { kind: "create" })}>New event</button>
+          <button className="primary" onClick={e => open(e.currentTarget, { kind: "create" })}>
+            <svg aria-hidden="true" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M10 3v14M3 10h14" />
+            </svg>
+            New event
+          </button>
         </div>
         <Search onSearch={value => {
           setError("");
@@ -126,7 +133,7 @@ export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
           empty={query ? "No matching events. Try a different search." : "No upcoming events."}>
           {event => (
             <article key={event.id} aria-label={event.name}>
-              <div className="ticket">
+              <div className="ticket managed">
                 <EventDetails event={event} />
                 <div className="stub">
                   <div className="cost">
