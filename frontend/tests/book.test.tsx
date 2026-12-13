@@ -12,7 +12,8 @@ test("previews exact paise, posts once and refreshes availability from the serve
   const pending = pendingResponse();
   fetcher.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(json([{ ...show, availableSeats: 4 }]));
   await user.dblClick(screen.getByRole("button", { name: "Confirm booking" }));
-  expect(screen.getByRole("button", { name: /booking/i })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Booking…" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "My bookings" })).toBeDisabled();
   expect(fetcher).toHaveBeenCalledTimes(3);
   const [path, options] = fetcher.mock.calls[2];
   expect(path).toBe("/api/events/42/book");

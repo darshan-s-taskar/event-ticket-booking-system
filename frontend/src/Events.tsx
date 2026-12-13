@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Results } from "./Results";
 import { messageFor, type Booking, type CustomerApi, type UpcomingEvent } from "./api";
 import { OrderForm } from "./OrderForm";
 import { EventDetails, inr, useStarted } from "./Ticket";
@@ -7,8 +8,6 @@ import { Search } from "./Search";
 type Props = { api: CustomerApi; busy: boolean; setBusy: (value: boolean) => void };
 
 export function Events({ api, busy, setBusy }: Props) {
-  const [events, setEvents] = useState<UpcomingEvent[]>();
-  const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
@@ -32,17 +31,6 @@ export function Events({ api, busy, setBusy }: Props) {
     }
   }
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setEvents(undefined);
-    setError("");
-    api<UpcomingEvent[]>(query ? "/events/search?" + query : "/events", { signal })
-      .then(rows => { if (!signal.aborted) setEvents(rows); })
-      .catch(err => { if (!signal.aborted) setError(messageFor(err)); });
-    return () => controller.abort();
-  }, [api, revision, query]);
-
   return (
     <>
       <h1>Upcoming events</h1>
@@ -56,10 +44,10 @@ export function Events({ api, busy, setBusy }: Props) {
       </fieldset>
       {notice && <p role="status">{notice}</p>}
       {problem && <p role="alert">{problem}</p>}
-      {error ? <div role="alert">{error} <button onClick={() => setRevision(revision + 1)}>Try again</button></div>
-        : !events ? <p role="status">Loading events…</p>
-        : events.length === 0 ? <p>{query ? "No matching events. Try a different search." : "No upcoming events."}</p>
-        : events.map(event => <EventRow key={revision + "-" + event.id} event={event} busy={busy} book={book} />)}
+      <Results<UpcomingEvent> key={revision} api={api} path={query ? "/events/search?" + query : "/events"}
+        empty={query ? "No matching events. Try a different search." : "No upcoming events."}>
+        {event => <EventRow key={event.id} event={event} busy={busy} book={book} />}
+      </Results>
     </>
   );
 }
