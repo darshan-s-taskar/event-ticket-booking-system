@@ -28,7 +28,8 @@ export function openDatabase(filename = process.env.DATABASE_PATH || defaultPath
         starts_at INTEGER NOT NULL,
         ticket_price_paise INTEGER NOT NULL CHECK (ticket_price_paise BETWEEN 0 AND 9007199254740991),
         available_seats INTEGER NOT NULL CHECK (available_seats BETWEEN 0 AND 9007199254740991)
-      ) STRICT
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS events_by_start ON events (starts_at)
     `);
     return database;
   } catch (error) {

@@ -13,11 +13,11 @@ const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
   }
 };
 
-export function createApp(db: DatabaseSync, secret: string) {
+export function createApp(db: DatabaseSync, secret: string, now = Date.now) {
   const app = express();
   app.use(express.json());
   app.use("/api/auth", authRoutes(db, secret));
-  app.use("/api/events", eventRoutes(db, secret));
+  app.use("/api/events", eventRoutes(db, secret, now));
   app.use(handleError);
   return app;
 }

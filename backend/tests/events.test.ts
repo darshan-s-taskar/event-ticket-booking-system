@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { expect, onTestFinished, vi } from "vitest";
+import { expect } from "vitest";
 import { createApp } from "../src/app.ts";
 import { test } from "./helpers.ts";
 
@@ -20,10 +20,6 @@ const event = {
 const publicEvent = { id: 1, ...event, startsAt: "2030-06-10T14:00:00.000Z" };
 
 function eventApi(db: DatabaseSync, clock?: () => number) {
-  if (clock) {
-    const mock = vi.spyOn(Date, "now").mockImplementation(clock);
-    onTestFinished(() => { mock.mockRestore(); });
-  }
   const insert = db.prepare("INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?) RETURNING id");
   const bearerFor = (role: "admin" | "user") => {
     const result = insert.get(`${role}@example.org`, "unused", role);
@@ -32,7 +28,7 @@ function eventApi(db: DatabaseSync, clock?: () => number) {
   };
 
   return {
-    api: request(createApp(db, secret)),
+    api: request(createApp(db, secret, clock)),
     admin: bearerFor("admin"),
     user: bearerFor("user"),
   };

@@ -22,6 +22,11 @@ export function insertEvent(db: DatabaseSync, event: EventDetails & { availableS
     event.startsAt, event.ticketPricePaise, event.availableSeats) as EventRow | undefined;
 }
 
+export function listUpcoming(db: DatabaseSync, now: number) {
+  return db.prepare("SELECT * FROM events WHERE starts_at > ? ORDER BY starts_at, id")
+    .all(now) as EventRow[];
+}
+
 export function toEventResponse(row: EventRow) {
   const paise = String(row.ticket_price_paise).padStart(3, "0");
   return {
