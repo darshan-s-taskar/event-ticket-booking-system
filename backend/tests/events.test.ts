@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { expect } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import { test } from "./helpers.ts";
 
@@ -19,7 +19,11 @@ const event = {
 };
 const publicEvent = { id: 1, ...event, startsAt: "2030-06-10T14:00:00.000Z" };
 
-function eventApi(db: DatabaseSync) {
+function eventApi(db: DatabaseSync, clock?: () => number) {
+  if (clock) {
+    const mock = vi.spyOn(Date, "now").mockImplementation(clock);
+    onTestFinished(() => { mock.mockRestore(); });
+  }
   const insert = db.prepare("INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?) RETURNING id");
   const bearerFor = (role: "admin" | "user") => {
     const result = insert.get(`${role}@example.org`, "unused", role);
@@ -39,6 +43,36 @@ test("create requires authentication and the admin role on the actual route", as
   await api.post(path).send(event).expect(401);
   await api.post(path).set("Authorization", user).send(event).expect(403);
   expect(db.prepare("SELECT id FROM events").all()).toEqual([]);
+});
+
+const now = Date.parse("2030-06-10T00:00:00Z");
+
+function seedEvent(db: DatabaseSync, code: string, changes: Partial<typeof publicEvent> = {}) {
+  const seeded = { ...publicEvent, eventCode: code, ...changes };
+  const { lastInsertRowid } = db.prepare(`
+    INSERT INTO events (event_code, name, venue, category, starts_at, ticket_price_paise, available_seats)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(seeded.eventCode, seeded.name, seeded.venue, seeded.category,
+    Date.parse(seeded.startsAt), Number(seeded.ticketPrice.replace(".", "")), seeded.availableSeats);
+  return { ...seeded, id: Number(lastInsertRowid) };
+}
+
+test("listing requires a valid token and starts strictly after the clock, sorted chronologically", async ({ db }) => {
+  const { api, user } = eventApi(db, () => now);
+  const later = seedEvent(db, "LATER");
+  const first = seedEvent(db, "FIRST", { startsAt: "2030-06-10T00:00:00.001Z", availableSeats: 0 });
+  const sameTime = seedEvent(db, "SAME-TIME", { startsAt: first.startsAt });
+  seedEvent(db, "STARTED", { startsAt: "2030-06-10T00:00:00.000Z" });
+  seedEvent(db, "PAST", { startsAt: "2030-06-09T23:59:59.999Z" });
+
+  await api.get(path).expect(401);
+  await api.get(path).set("Authorization", "Bearer invalid").expect(401);
+  await api.get(path).set("Authorization", user).expect(200, [first, sameTime, later]);
+});
+
+test("listing returns an empty array when there are no upcoming events", async ({ db }) => {
+  const { api, user } = eventApi(db, () => now);
+  await api.get(path).set("Authorization", user).expect(200, []);
 });
 
 test("create persists a normalized code, UTC start, integer price and seat count", async ({ db }) => {
