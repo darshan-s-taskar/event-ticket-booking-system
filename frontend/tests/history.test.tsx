@@ -46,3 +46,35 @@ test("history recovers from a network failure, handles no bookings and refreshes
   await user.click(screen.getByRole("button", { name: "My bookings" }));
   expect(await screen.findByText("Confirmed")).toBeVisible();
 });
+
+test.each([200, 409])("confirms cancellation once and reloads authoritative history after %i", async status => {
+  const { user, fetcher } = await signIn(json([show]));
+  fetcher.mockResolvedValueOnce(json([booking]));
+  await user.click(screen.getByRole("button", { name: "My bookings" }));
+  const cancel = screen.getByRole("button", { name: "Cancel booking" });
+  await user.click(cancel);
+  await user.click(screen.getByRole("button", { name: "Keep tickets" }));
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  await user.click(cancel);
+  const pending = pendingResponse();
+  const cancelled = { ...booking, status: "cancelled" };
+  fetcher.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(json([cancelled]));
+  await user.dblClick(screen.getByRole("button", { name: "Confirm cancellation" }));
+  expect(screen.getByRole("button", { name: "Cancelling…" })).toBeDisabled();
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  const [path, options] = fetcher.mock.calls[3];
+  expect(path).toBe("/api/bookings/17/cancel");
+  expect(options?.method).toBe("POST");
+  expect(options?.body).toBeUndefined();
+  expect(new Headers(options?.headers).get("Authorization") === "Bearer " + session.token).toBe(true);
+  pending.resolve(json(status === 200 ? cancelled : { error: "Booking is already cancelled." }, status));
+  expect(await screen.findByText("Cancelled")).toBeVisible();
+  expect(screen.getByRole(status === 200 ? "status" : "alert")).toHaveTextContent(
+    status === 200 ? "Booking cancelled" : "Booking is already cancelled.",
+  );
+  expect(screen.queryByRole("button", { name: "Cancel booking" })).toBeNull();
+  expect(fetcher.mock.calls[4][0]).toBe("/api/bookings/me");
+  fetcher.mockResolvedValueOnce(json([{ ...show, availableSeats: 10 }]));
+  await user.click(screen.getByRole("button", { name: "Events" }));
+  expect(await screen.findByText("10 seats left")).toBeVisible();
+});
