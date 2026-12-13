@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { messageFor, type CustomerApi } from "./api";
+import { useEffect, useRef, useState } from "react";
+import { ApiError, messageFor, type CustomerApi } from "./api";
 
 export type PageProps = { api: CustomerApi; busy: boolean; setBusy: (value: boolean) => void };
 
@@ -7,6 +7,11 @@ export function useTicketAction(busy: boolean, setBusy: PageProps["setBusy"]) {
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
+  const message = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    message.current?.focus();
+  }, [problem, notice]);
 
   function reset() {
     setNotice("");
@@ -22,7 +27,8 @@ export function useTicketAction(busy: boolean, setBusy: PageProps["setBusy"]) {
     try {
       setNotice(await send());
     } catch (err) {
-      setProblem(messageFor(err));
+      setProblem(err instanceof ApiError && err.status >= 400 && err.status < 500
+        ? messageFor(err) : "Unable to confirm the outcome. Check My bookings before trying again.");
     } finally {
       setBusy(false);
       // Remount the list to discard stale forms and reload even after conflicts.
@@ -30,6 +36,8 @@ export function useTicketAction(busy: boolean, setBusy: PageProps["setBusy"]) {
     }
   }
 
-  const feedback = problem ? <p role="alert">{problem}</p> : notice && <p role="status">{notice}</p>;
+  const feedback = (problem || notice) && (
+    <p ref={message} tabIndex={-1} role={problem ? "alert" : "status"}>{problem || notice}</p>
+  );
   return { submit, revision, reset, feedback };
 }
