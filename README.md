@@ -16,13 +16,84 @@ for the Incubyte TDD Kata assessment.
 
 - Backend: Node.js, TypeScript, Express
 - Database: SQLite
-- Frontend: React, HTML5, CSS3, Tailwind CSS
+- Frontend: React, TypeScript, Vite, HTML5, CSS3, Tailwind CSS
 - Authentication: JWT
 - Testing: Vitest, Supertest, React Testing Library
 
 ## Project Status
 
-Under development.
+The backend and the Frontrow customer application are available. Admin event
+management currently uses the API. The admin interface is planned for M6.
+
+## Run locally
+
+Use Node.js 24.12 or later in the 24.x series and npm. The backend uses
+Node's built-in SQLite module, which may print an experimental warning.
+Start each terminal at the repository root.
+
+### Backend
+
+Run `cd backend` and `npm ci`. For a new setup, copy `.env.example` to
+`.env` in that directory. Set `JWT_SECRET` to a private random value of at
+least 32 bytes. Keep the file out of Git. Start the API with `npm run dev`
+on port 3000. By default it creates `backend/data/tickets.sqlite`.
+
+An empty database has no events. To add one, run `npm run create-admin`
+from `backend` in another terminal. Enter credentials at the hidden prompts.
+Use that account with `POST /api/auth/login` in an API client and use its
+bearer token with `POST /api/events` as described below. Choose a future
+start time. Public registration always creates a regular user.
+
+### Customer application
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite, normally `http://localhost:5173`. The
+development server proxies `/api` to `http://127.0.0.1:3000`. The production
+build in `frontend/dist` expects the API on the same origin under `/api`.
+
+From either `frontend` or `backend`, run `npm test`, `npm run typecheck`
+and `npm run build` to check that project. Frontend tests use Vitest,
+React Testing Library, jsdom and mocked fetch responses.
+
+## Using Frontrow
+
+- Create an account with an email address and a nonblank password of 8–128
+  characters, then sign in. Registration and login send `email` and `password`
+  to `POST /api/auth/register` and `POST /api/auth/login` respectively.
+  The app keeps the JWT in memory and attaches it to protected fetch requests.
+  **Refreshing the page requires signing in again.** Logging out or receiving
+  a protected `401` clears the session. The app writes neither passwords nor
+  tokens to browser storage.
+- Search upcoming events by name. Open **Filters** to combine venue, exact
+  category, dates and INR prices. Choose **Search** to apply them or **Reset**
+  to clear them. Dates use the browser's local timezone. The first and last
+  instants of the selected local days are sent as inclusive UTC timestamps.
+- Choose **Book**, enter a whole ticket count and review the estimated total.
+  The app formats the API's two-decimal INR strings with Indian digit grouping
+  and calculates estimates in integer paise. The server determines the actual
+  total and availability at confirmation. Sold-out and started events disable
+  booking. The local clock controls the display, and the server checks the cutoff.
+- **My bookings** shows the signed-in customer's confirmed and cancelled tickets.
+  To cancel a confirmed booking before the event starts, choose **Cancel booking**
+  and confirm the full cancellation. Each page requests fresh data when opened.
+  Submissions lock the controls while pending and reload the current list,
+  including after a conflict. If a response is lost, check history before retrying.
+
+### Customer screenshots
+
+These Chrome captures use sample events in a temporary SQLite database.
+
+![Upcoming events with local times, prices and availability](docs/screenshots/events.jpg)
+
+[Sign in](docs/screenshots/auth.jpg) · [Filters and ticket review](docs/screenshots/order.jpg) ·
+[Mobile events](docs/screenshots/phone-events.jpg) · [Mobile cancellation](docs/screenshots/cancel.jpg)
+
+The sign-in page uses a [concert photograph by Joshua Hoehne on Unsplash](https://unsplash.com/photos/concert-crowd-with-hands-raised-under-stage-lights-oqT3wEEu3ds).
 
 ## Events API
 
@@ -121,5 +192,11 @@ competing requests. The tests exposed a seat-limit issue after admin additions
 and a skipped insert that could leave seats deducted. Codex added checks for
 both cases and verified that the failed requests preserve inventory.
 
-This section will be updated throughout development
-to reflect actual AI assistance and verification.
+For M5, ChatGPT contributed to frontend stack selection and planning.
+OpenAI Codex set up Vite and React, wrote interaction tests before the
+customer features, implemented the UI and integrated the existing API.
+One conflict test exposed a stale quantity form after the last seat sold.
+Codex reset the form when reloading inventory and verified the fix.
+Codex also ran headless Chrome through Vite against Express and temporary
+SQLite databases, captured the screens above and checked booking, cancellation,
+session loss, conflicts and responsive widths. These were automated checks.
