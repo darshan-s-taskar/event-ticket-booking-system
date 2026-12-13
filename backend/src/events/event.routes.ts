@@ -2,8 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { Router } from "express";
 import { authenticate } from "../middleware/authenticate.ts";
 import { requireAdmin } from "../middleware/requireAdmin.ts";
-import { insertEvent, listUpcoming, toEventResponse } from "./event.repository.ts";
-import { parseNewEvent, parseSearch } from "./event.service.ts";
+import { insertEvent, listUpcoming, toEventResponse, updateEvent } from "./event.repository.ts";
+import { parseEventId, parseEventUpdate, parseNewEvent, parseSearch } from "./event.service.ts";
 
 export function eventRoutes(db: DatabaseSync, secret: string, now: () => number) {
   const router = Router();
@@ -35,6 +35,31 @@ export function eventRoutes(db: DatabaseSync, secret: string, now: () => number)
       return;
     }
     res.status(201).json(toEventResponse(event));
+  });
+
+  router.put("/:id", requireAdmin, (req, res) => {
+    const id = parseEventId(req.params.id);
+    if (id === undefined) {
+      res.status(400).json({ error: "Event ID must be a positive whole number." });
+      return;
+    }
+
+    const input = parseEventUpdate(req.body);
+    if ("error" in input) {
+      res.status(400).json(input);
+      return;
+    }
+
+    const event = updateEvent(db, id, input);
+    if (event === "duplicate-code") {
+      res.status(409).json({ error: "Event code is already in use." });
+      return;
+    }
+    if (!event) {
+      res.status(404).json({ error: "Event not found." });
+      return;
+    }
+    res.json(toEventResponse(event));
   });
 
   return router;

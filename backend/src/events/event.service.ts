@@ -58,9 +58,12 @@ function parseDetails(body: Record<string, unknown>): EventDetails | { error: st
   return { eventCode, name, venue, category, startsAt, ticketPricePaise };
 }
 
-export function parseNewEvent(input: unknown) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return { error: "Event details are required." };
-  const body = input as Record<string, unknown>;
+function isObject(input: unknown): input is Record<string, unknown> {
+  return !!input && typeof input === "object" && !Array.isArray(input);
+}
+
+export function parseNewEvent(body: unknown) {
+  if (!isObject(body)) return { error: "Event details are required." };
   const details = parseDetails(body);
   if ("error" in details) return details;
   const seats = body.availableSeats;
@@ -68,6 +71,17 @@ export function parseNewEvent(input: unknown) {
     return { error: "Available seats must be a nonnegative whole number." };
   }
   return { ...details, availableSeats: seats };
+}
+
+export function parseEventUpdate(body: unknown) {
+  if (!isObject(body)) return { error: "Event details are required." };
+  if ("availableSeats" in body) return { error: "Use add-seats to change seat availability." };
+  return parseDetails(body);
+}
+
+export function parseEventId(value: string) {
+  const id = Number(value);
+  return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(id) ? id : undefined;
 }
 
 export function parseSearch(query: Record<string, unknown>): EventFilters | { error: string } {

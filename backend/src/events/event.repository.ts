@@ -22,6 +22,25 @@ export function insertEvent(db: DatabaseSync, event: EventDetails & { availableS
     event.startsAt, event.ticketPricePaise, event.availableSeats) as EventRow | undefined;
 }
 
+const SQLITE_CONSTRAINT_UNIQUE = 2067;
+
+export function updateEvent(db: DatabaseSync, id: number, event: EventDetails) {
+  try {
+    return db.prepare(`
+      UPDATE events
+      SET event_code = ?, name = ?, venue = ?, category = ?, starts_at = ?, ticket_price_paise = ?
+      WHERE id = ?
+      RETURNING *
+    `).get(event.eventCode, event.name, event.venue, event.category,
+      event.startsAt, event.ticketPricePaise, id) as EventRow | undefined;
+  } catch (error) {
+    if (error instanceof Error && "errcode" in error && error.errcode === SQLITE_CONSTRAINT_UNIQUE) {
+      return "duplicate-code";
+    }
+    throw error;
+  }
+}
+
 export function listUpcoming(db: DatabaseSync, now: number, filters: EventFilters = {}) {
   const conditions: [string, string | number | undefined][] = [
     ["starts_at > ?", now],
