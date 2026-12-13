@@ -1,48 +1,63 @@
-# Event Ticket Booking System
+# Frontrow · Event Ticket Booking System
 
-A full-stack Event Ticket Booking System developed
-for the Incubyte TDD Kata assessment.
+Frontrow is a single-page event booking application for the Incubyte TDD kata.
+Customers search upcoming events, reserve tickets and manage their bookings.
+Administrators can also create and edit events, increase availability and
+delete events that have no booking history.
 
-## Development Approach
+[Verification report](docs/test-reports/README.md) · [Requirements and tests](docs/test-reports/traceability.md) · [Customer screenshots](#customer-screenshots) · [Admin screenshots](#administrator-screenshots) · [My AI Usage](#my-ai-usage)
 
-- Test-Driven Development
-- Red-Green-Refactor
-- SOLID principles
-- Clean code
-- Incremental development
-- Transparent AI-assisted development
+## Architecture
 
-## Technology Stack
-
-- Backend: Node.js, TypeScript, Express
-- Database: SQLite
-- Frontend: React, TypeScript, Vite, HTML5, CSS3, Tailwind CSS
-- Authentication: JWT
-- Testing: Vitest, Supertest, React Testing Library
-
-## Project Status
-
-Frontrow supports customer bookings and administrator event management in
-one React application. Express authorizes each request and stores accounts,
-events and booking history in SQLite.
+- **Frontend** uses React, strict TypeScript, HTML5, CSS3, Tailwind CSS and Vite.
+  React state holds the current session and view. A shared native fetch client
+  sends authenticated requests to relative `/api` paths.
+- **Backend** uses Node.js, strict TypeScript and Express. Routes handle HTTP,
+  services validate inputs and enforce booking rules, and repositories execute
+  parameterized SQL against a persistent SQLite file through `node:sqlite`.
+  The Express app is separate from server startup so tests can supply a
+  temporary database and deterministic clock.
+- **Authentication** uses salted asynchronous `crypto.scrypt` and one-hour
+  HS256 JWTs. Middleware verifies tokens and reads the user's current role
+  from SQLite. Customer screens and admin controls share the same API.
+- **Tests** use Vitest, Supertest, React Testing Library and jsdom. The report
+  distinguishes automated tests from Chrome smoke checks.
 
 ## Run locally
 
-Use Node.js 24.12 or later in the 24.x series and npm. The backend uses
-Node's built-in SQLite module, which may print an experimental warning.
-Start each terminal at the repository root.
+Use Node.js **24.12 or later in the 24.x series** and npm. Verification used
+Node 24.12.0 and npm 11.6.2. No separate SQLite installation is required.
+Node may print an experimental SQLite warning. Start each terminal at the
+repository root. In PowerShell, use `npm.cmd` if script execution is restricted.
 
-### Backend
+### 1. Start the API
 
-Run `cd backend` and `npm ci`. For a new setup, copy `.env.example` to
-`.env` in that directory. Set `JWT_SECRET` to a private random value of at
-least 32 bytes. Keep the file out of Git. Start the API with `npm run dev`
-on port 3000. By default it creates `backend/data/tickets.sqlite`.
+```sh
+cd backend
+npm ci
+```
 
-An empty database has no events. Provision an administrator below to add
-the first upcoming event.
+For a fresh checkout, the following command creates a private `.env` from
+the tracked example with a random signing key. It refuses to overwrite an
+existing file and does not print the key.
 
-### Frontrow application
+```sh
+node -e "const fs=require('node:fs'); const key=require('node:crypto').randomBytes(48).toString('hex'); fs.writeFileSync('.env',fs.readFileSync('.env.example','utf8').replace('JWT_SECRET=','JWT_SECRET='+key),{flag:'wx',mode:0o600})"
+npm run dev
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `JWT_SECRET` | Required private signing key of at least 32 bytes. Keep it out of Git. |
+| `PORT` | Defaults to 3000. The Vite development proxy expects this port. |
+| `DATABASE_PATH` | Optional SQLite filename. Defaults to `backend/data/tickets.sqlite`. Use the same setting for provisioning and server startup. |
+
+The API listens on `http://127.0.0.1:3000`. An unauthenticated request to
+`/api/events` returns 401. Startup creates the database and its tables. A fresh
+database has **no users or events**. Use the [local admin command](#administrator-setup-and-workflows)
+to add the first account with management rights.
+
+### 2. Start the frontend
 
 ```sh
 cd frontend
@@ -50,13 +65,27 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite, normally `http://localhost:5173`. The
-development server proxies `/api` to `http://127.0.0.1:3000`. The production
-build in `frontend/dist` expects the API on the same origin under `/api`.
+Open the URL printed by Vite, normally `http://localhost:5173`. Vite proxies
+`/api` to `http://127.0.0.1:3000` during development. Sign in with the provisioned
+account, choose **Manage events → New event**, set a future start and make
+at least one seat available. Log out and create a regular account to try booking.
 
-From either `frontend` or `backend`, run `npm test`, `npm run typecheck`
-and `npm run build` to check that project. Frontend tests use Vitest,
-React Testing Library, jsdom and mocked fetch responses.
+### 3. Test and build
+
+Run these commands separately in `backend` and `frontend` after installation.
+
+```sh
+npm test
+npm run typecheck
+npm run build
+```
+
+See the [test report](docs/test-reports/README.md) for coverage commands,
+environment versions and the browser checklist. After a backend build,
+`npm start` runs the compiled API. Vite builds static files in `frontend/dist`.
+A hosted frontend would need static-file serving and same-origin routing of
+`/api` to Express. The backend does not serve the SPA. Local verification
+covered development hosting and production compilation only.
 
 ## Using Frontrow
 
@@ -91,7 +120,8 @@ These Chrome captures use sample events in a temporary SQLite database.
 [Sign in](docs/screenshots/auth.jpg) · [Filters and ticket review](docs/screenshots/order.jpg) ·
 [Mobile events](docs/screenshots/phone-events.jpg) · [Mobile cancellation](docs/screenshots/cancel.jpg)
 
-The sign-in page uses a [concert photograph by Joshua Hoehne on Unsplash](https://unsplash.com/photos/concert-crowd-with-hands-raised-under-stage-lights-oqT3wEEu3ds).
+The sign-in page uses a [concert photograph by Joshua Hoehne on Unsplash](https://unsplash.com/photos/concert-crowd-with-hands-raised-under-stage-lights-oqT3wEEu3ds)
+under the [Unsplash License](https://unsplash.com/license).
 
 ## Administrator setup and workflows
 
@@ -122,7 +152,8 @@ customer session. A protected `401` returns the user to sign-in.
 - **Edit** starts with the existing details. Prices travel as decimal strings
   with up to two fractional digits. Start times use the browser's local
   timezone and are sent in UTC. An unchanged start preserves the original
-  instant. Saving never sends a seat count. A duplicate code leaves the
+  instant. The editor rejects local times skipped by a daylight-saving change.
+  Saving never sends a seat count. A duplicate code leaves the
   form open for correction.
 - **Add seats** increases availability by a positive whole number. The server
   checks the inventory limit, including room for future cancellations.
@@ -144,10 +175,21 @@ is uncertain, check the refreshed data before retrying.
 [Mobile list](docs/screenshots/admin-mobile.jpg) · [Add seats](docs/screenshots/admin-seats.jpg) ·
 [Delete confirmation](docs/screenshots/admin-delete.jpg) · [Booking conflict](docs/screenshots/admin-conflict.jpg)
 
+## Authentication API
+
+Send JSON in request bodies. API errors use `{ "error": "..." }`. Send
+`Authorization: Bearer <token>` to all nine protected endpoints. Missing,
+invalid and expired tokens return 401. An authenticated account without
+the required authorization receives 403.
+
+| Public endpoint | Request and response |
+| --- | --- |
+| `POST /api/auth/register` | Only `email` and `password`. Returns 201 with `id`, normalized `email` and role `user`. Invalid input returns 400 and duplicate email returns 409. |
+| `POST /api/auth/login` | Same fields. Returns 200 with `user` (ID, email and role) and `token`. Incorrect credentials return 401. |
+
 ## Events API
 
-All event routes require an `Authorization: Bearer <token>` header. Event
-creation, editing, deletion and seat additions require the current admin role.
+Creation, editing, deletion and seat additions require the current admin role.
 
 | Endpoint | Request and result |
 | --- | --- |
@@ -175,9 +217,7 @@ a local calendar range using timezone offsets. Price bounds use decimal strings.
 
 ## Bookings API
 
-Send `Authorization: Bearer <token>` on all three routes. The server uses the
-authenticated account for every operation. Missing or invalid tokens return
-`401`.
+The server uses the authenticated account for all three routes.
 
 | Endpoint | Request and result |
 | --- | --- |
@@ -222,39 +262,52 @@ inventory or booking status. The booking and seat changes commit together.
 SQLite waits up to two seconds for a competing writer. If the database stays
 busy, the API returns `503` and the caller can retry.
 
+## Assumptions and limitations
+
+- Sessions are in memory. Reloading requires another login. Account roles
+  come from the backend and registration cannot grant admin privileges.
+- Prices are INR. The booking total shown before confirmation is an estimate.
+  The server checks current prices, inventory, eligibility and ownership.
+- The application uses the browser's timezone. For a newly entered repeated
+  hour during a clock change, JavaScript selects the earlier occurrence.
+- Inventory refreshes on navigation, searches and submissions. There is no
+  live subscription. An event can sell out after the list loads.
+- Management selects upcoming events. Booking history retains past events.
+  Event details may change, but historical booking totals remain fixed.
+- This local assessment has not been deployed or independently audited.
+
 ## My AI Usage
 
-ChatGPT has been used to understand the assessment
-requirements, evaluate the technology stack and
-prepare the initial development guidelines.
+**ChatGPT** helped interpret the assessment, evaluate the technology stack
+and prepare the development guidelines. It also contributed to setup choices.
 
-OpenAI Codex assisted with the backend implementation and tests. For event
-management, it tested each route's authorization with Supertest and verified
-event persistence, search boundaries, code conflicts and seat limits using
-temporary SQLite database files.
+**OpenAI Codex** helped plan the milestones, generated implementation and
+test code for the backend and frontend, debugged failures, made local
+AI-attributed commits, prepared documentation and captured the application
+screenshots. The candidate reviewed milestone reports and approved the next
+scope. AI-generated code is acknowledged in the commit history.
 
-For booking and cancellation, OpenAI Codex wrote endpoint tests, implemented
-the SQLite transactions and ran the backend suite. Tests used a fixed clock
-at the event start boundary, temporary SQLite triggers to force write failures,
-and separate worker threads with independent database connections to exercise
-competing requests. The tests exposed a seat-limit issue after admin additions
-and a skipped insert that could leave seats deducted. Codex added checks for
-both cases and verified that the failed requests preserve inventory.
+### Verification and responsible use
 
-For M5, ChatGPT contributed to frontend stack selection and planning.
-OpenAI Codex set up Vite and React, wrote interaction tests before the
-customer features, implemented the UI and integrated the existing API.
-One conflict test exposed a stale quantity form after the last seat sold.
-Codex reset the form when reloading inventory and verified the fix.
-Codex also ran headless Chrome through Vite against Express and temporary
-SQLite databases, captured the screens above and checked booking, cancellation,
-session loss, conflicts and responsive widths. These were automated checks.
+- Backend checks used Supertest against actual Express routes, temporary
+  SQLite files, injected clocks, forced write failures and independent worker
+  connections. These checks exposed a seat-limit issue and a skipped insert
+  that could have left inventory inconsistent.
+- Frontend tests exercised credential forms, role visibility, search, booking
+  and management controls. Reviewing browser captures exposed a stale
+  duplicate-code warning. A regression test verified the correction.
+- For M7, Codex compared the implementation with the assessment, checked the
+  commit history and privacy risks, ran fresh installs, measured V8 coverage
+  and repeated automated Chrome workflows with generated test accounts.
+  It reproduced a daylight-saving scheduling error and added a failing test
+  before fixing the editor. The [report](docs/test-reports/README.md)
+  records failures as well as successful checks.
+- Browser checks were automated. No real account credentials were needed.
+  Original conversation exports belong in [prompts](prompts/) after privacy
+  review. The active Codex session and separate ChatGPT exports still need
+  final review before submission.
 
-For M6, OpenAI Codex wrote role and interaction tests, implemented the
-administrator screens and reused Frontrow's API client and event search.
-Codex ran Chrome against Express with isolated temporary SQLite databases.
-The local provisioning command created a test administrator. A separate
-customer booked and cancelled tickets so the deletion restriction could
-be checked in both states. Reviewing tablet screenshots exposed a duplicate
-code warning that stayed visible after correction. Codex reproduced it in
-a failing test, fixed the feedback and repeated the browser checks.
+### Personal reflection
+
+Pending the candidate's own account of how AI affected the work, which
+suggestions needed correction and what the candidate learned.
