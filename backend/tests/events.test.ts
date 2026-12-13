@@ -196,6 +196,40 @@ test("update rejects malformed IDs and returns 404 for a missing event", async (
   await api.put(path + "/1").set("Authorization", admin).send(eventDetails).expect(404, { error: "Event not found." });
 });
 
+test("delete requires authentication and admin rights on the actual route", async ({ db }) => {
+  const { api, user } = eventApi(db);
+  const existing = seedEvent(db, event.eventCode);
+  await api.delete(path + "/" + existing.id).expect(401);
+  await api.delete(path + "/" + existing.id).set("Authorization", user).expect(403);
+  expect(db.prepare("SELECT id FROM events").all()).toEqual([{ id: existing.id }]);
+});
+
+test("delete removes only the selected event and returns 404 after it is gone", async ({ db }) => {
+  const { api, admin } = eventApi(db, () => now);
+  const existing = seedEvent(db, event.eventCode);
+  const other = seedEvent(db, "KEEP");
+  const target = path + "/" + existing.id;
+  await api.delete(target).set("Authorization", admin).expect(204, "");
+  await api.delete(target).set("Authorization", admin).expect(404, { error: "Event not found." });
+  await api.get(path).set("Authorization", admin).expect(200, [other]);
+});
+
+test("delete refuses to remove an event referenced by another record", async ({ db }) => {
+  const { api, admin } = eventApi(db);
+  const existing = seedEvent(db, event.eventCode);
+  db.exec("CREATE TABLE event_reference (event_id INTEGER REFERENCES events (id)) STRICT");
+  db.prepare("INSERT INTO event_reference VALUES (?)").run(existing.id);
+  await api.delete(path + "/" + existing.id).set("Authorization", admin)
+    .expect(409, { error: "Event cannot be deleted while it has related records." });
+  expect(db.prepare("SELECT id FROM events").get()).toEqual({ id: existing.id });
+  expect(db.prepare("SELECT event_id FROM event_reference").get()).toEqual({ event_id: existing.id });
+});
+
+test("delete rejects a malformed event ID", async ({ db }) => {
+  const { api, admin } = eventApi(db);
+  await api.delete(path + "/-1").set("Authorization", admin).expect(400);
+});
+
 test("create persists a normalized code, UTC start, integer price and seat count", async ({ db }) => {
   const { api, admin } = eventApi(db);
   await api.post(path).set("Authorization", admin)
