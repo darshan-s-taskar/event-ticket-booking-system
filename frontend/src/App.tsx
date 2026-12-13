@@ -4,23 +4,22 @@ import { Events } from "./Events";
 import { Auth } from "./Auth";
 
 export function App() {
-  const [api, setApi] = useState<CustomerApi | null>(null);
-  const [expired, setExpired] = useState(false);
+  const [{ api, expired }, setSession] = useState<{ api?: CustomerApi; expired?: boolean }>({});
+  const [busy, setBusy] = useState(false);
 
   function login({ token }: Session) {
     const client = customerApi(token, () => {
-      setApi(current => current === client ? null : current);
-      setExpired(true);
+      setSession(current => current.api === client ? { expired: true } : current);
     });
-    setApi(() => client);
+    setSession({ api: client });
   }
 
-  if (!api) return <Auth onLogin={login} expired={expired} />;
+  if (!api) return <Auth onLogin={login} expired={Boolean(expired)} />;
   return (
     <>
       <nav>Events · My bookings</nav>
-      <button onClick={() => { setExpired(false); setApi(null); }}>Log out</button>
-      <main><Events api={api} /></main>
+      <button disabled={busy} onClick={() => setSession({})}>Log out</button>
+      <main><Events api={api} busy={busy} setBusy={setBusy} /></main>
     </>
   );
 }

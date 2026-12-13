@@ -28,6 +28,15 @@ export function customerApi(token: string, expire: () => void) {
 
 export type CustomerApi = ReturnType<typeof customerApi>;
 
+export type Booking = {
+  id: number;
+  eventId: number;
+  tickets: number;
+  totalPrice: string;
+  bookedAt: string;
+  status: "confirmed" | "cancelled";
+};
+
 export class ApiError extends Error {
   readonly status: number;
 
