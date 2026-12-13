@@ -31,6 +31,19 @@ export function openDatabase(filename = process.env.DATABASE_PATH || defaultPath
       ) STRICT;
       CREATE INDEX IF NOT EXISTS events_by_start ON events (starts_at)
     `);
+    database.exec(`
+      CREATE TABLE IF NOT EXISTS bookings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        event_id INTEGER NOT NULL REFERENCES events(id),
+        tickets INTEGER NOT NULL CHECK (tickets BETWEEN 1 AND 9007199254740991),
+        total_price_paise INTEGER NOT NULL CHECK (total_price_paise BETWEEN 0 AND 9007199254740991),
+        booked_at INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('confirmed', 'cancelled'))
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS bookings_by_user ON bookings (user_id, booked_at, id);
+      CREATE INDEX IF NOT EXISTS bookings_by_event ON bookings (event_id, status)
+    `);
     database.function("lowercase", { deterministic: true }, (value) => String(value).toLowerCase());
     return database;
   } catch (error) {
