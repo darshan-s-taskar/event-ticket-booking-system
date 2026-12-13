@@ -7,10 +7,10 @@ import { History } from "./History";
 import { AdminEvents } from "./AdminEvents";
 
 type Page = "Events" | "My bookings" | "Manage events";
-type LoginState = { api?: CustomerApi; expired?: boolean; admin?: boolean };
+type LoginState = { api?: CustomerApi; expired?: boolean; admin?: boolean; denied?: boolean };
 
 export function App() {
-  const [{ api, expired, admin }, setSession] = useState<LoginState>({});
+  const [{ api, expired, admin, denied }, setSession] = useState<LoginState>({});
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState<Page>("Events");
 
@@ -34,7 +34,10 @@ export function App() {
           <nav aria-label="Customer">
             {pages.map(item => (
               <button key={item} disabled={busy} aria-current={page === item ? "page" : undefined}
-                onClick={() => setPage(item)}>{item}</button>
+                onClick={() => {
+                  if (denied) setSession({ api });
+                  setPage(item);
+                }}>{item}</button>
             ))}
           </nav>
           <button className="logout" disabled={busy} onClick={() => setSession({})}>
@@ -43,9 +46,15 @@ export function App() {
         </div>
       </header>
       <main className="wrap dashboard">
+        {denied && <p role="alert" tabIndex={-1} ref={node => { node?.focus(); }}>
+          You no longer have administrator access. You can still book tickets.
+        </p>}
         {page === "My bookings" && <History {...props} />}
         {page === "Events" && <Events {...props} />}
-        {page === "Manage events" && admin && <AdminEvents {...props} />}
+        {page === "Manage events" && admin && <AdminEvents {...props} onDenied={() => {
+          setSession({ api, denied: true });
+          setPage("Events");
+        }} />}
       </main>
     </>
   );

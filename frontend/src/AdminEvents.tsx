@@ -9,7 +9,9 @@ import type { PageProps } from "./useTicketAction";
 
 type Action = { kind: "create" } | { kind: "edit" | "seats" | "delete"; event: UpcomingEvent };
 
-export function AdminEvents({ api, busy, setBusy }: PageProps) {
+type AdminProps = PageProps & { onDenied: () => void };
+
+export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);
   const [action, setAction] = useState<Action>();
@@ -41,7 +43,14 @@ export function AdminEvents({ api, busy, setBusy }: PageProps) {
       setAction(undefined);
       setRevision(value => value + 1);
     } catch (err) {
-      if (action?.kind === "delete" && err instanceof ApiError && err.status === 409) {
+      const status = err instanceof ApiError ? err.status : undefined;
+      if (status === 403) {
+        onDenied();
+      } else if (status === 404) {
+        setError("This event is no longer available. The list has been refreshed.");
+        setAction(undefined);
+        setRevision(value => value + 1);
+      } else if (action?.kind === "delete" && status === 409) {
         setError("Events with confirmed or cancelled bookings cannot be deleted.");
         setAction(undefined);
       } else {
