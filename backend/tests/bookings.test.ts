@@ -109,3 +109,30 @@ test("booking reports malformed and unknown event IDs", async ({ db }) => {
   expect(inventory(db)).toBe(3);
   expect(records(db)).toEqual([]);
 });
+
+test.for([
+  [start, 3, 1001, 1, "Event has already started."],
+  [start + 1, 3, 1001, 1, "Event has already started."],
+  [start - 1, 0, 1001, 1, "Not enough seats available."],
+  [start - 1, 3, 1001, 4, "Not enough seats available."],
+  [start - 1, 3, 4503599627370496, 2, "Booking total exceeds the supported limit."],
+] as const)("booking conflict %j leaves the event and bookings unchanged", async (
+  [time, seats, price, tickets, error], { db },
+) => {
+  const { api, owner, clock } = setup(db, seats, price);
+  clock.time = time;
+  await api.post(book).set("Authorization", owner).send({ tickets }).expect(409, { error });
+  expect(inventory(db)).toBe(seats);
+  expect(records(db)).toEqual([]);
+  expect(db.isTransaction).toBe(false);
+});
+
+test("booking conflict after a successful purchase preserves the original record", async ({ db }) => {
+  const { api, owner, other } = setup(db, 3, Number.MAX_SAFE_INTEGER);
+  await api.post(book).set("Authorization", owner).send({ tickets: 1 })
+    .expect(201, { ...confirmed, tickets: 1, totalPrice: "90071992547409.91" });
+  const before = records(db);
+  await api.post(book).set("Authorization", other).send({ tickets: 3 }).expect(409);
+  expect(inventory(db)).toBe(2);
+  expect(records(db)).toEqual(before);
+});
