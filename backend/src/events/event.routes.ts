@@ -3,7 +3,7 @@ import { Router } from "express";
 import { authenticate } from "../middleware/authenticate.ts";
 import { requireAdmin } from "../middleware/requireAdmin.ts";
 import { insertEvent, listUpcoming, toEventResponse } from "./event.repository.ts";
-import { parseNewEvent } from "./event.service.ts";
+import { parseNewEvent, parseSearch } from "./event.service.ts";
 
 export function eventRoutes(db: DatabaseSync, secret: string, now: () => number) {
   const router = Router();
@@ -11,6 +11,15 @@ export function eventRoutes(db: DatabaseSync, secret: string, now: () => number)
 
   router.get("/", (_req, res) => {
     res.json(listUpcoming(db, now()).map(toEventResponse));
+  });
+
+  router.get("/search", (req, res) => {
+    const filters = parseSearch(req.query);
+    if ("error" in filters) {
+      res.status(400).json(filters);
+      return;
+    }
+    res.json(listUpcoming(db, now(), filters).map(toEventResponse));
   });
 
   router.post("/", requireAdmin, (req, res) => {

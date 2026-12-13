@@ -31,6 +31,7 @@ export function openDatabase(filename = process.env.DATABASE_PATH || defaultPath
       ) STRICT;
       CREATE INDEX IF NOT EXISTS events_by_start ON events (starts_at)
     `);
+    database.function("lowercase", { deterministic: true }, (value) => String(value).toLowerCase());
     return database;
   } catch (error) {
     database.close();

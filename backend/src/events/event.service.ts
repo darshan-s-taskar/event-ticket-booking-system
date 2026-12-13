@@ -7,6 +7,16 @@ export type EventDetails = {
   ticketPricePaise: number;
 };
 
+export type EventFilters = {
+  name?: string;
+  venue?: string;
+  category?: string;
+  dateFrom?: number;
+  dateTo?: number;
+  minPrice?: number;
+  maxPrice?: number;
+};
+
 export function parsePrice(value: unknown): number | undefined {
   if (typeof value !== "string" || !/^\d{1,14}(?:\.\d{1,2})?$/.test(value)) return undefined;
   const [whole, fraction = ""] = value.split(".");
@@ -58,4 +68,40 @@ export function parseNewEvent(input: unknown) {
     return { error: "Available seats must be a nonnegative whole number." };
   }
   return { ...details, availableSeats: seats };
+}
+
+export function parseSearch(query: Record<string, unknown>): EventFilters | { error: string } {
+  const filters: EventFilters = {};
+  for (const key of ["name", "venue", "category"] as const) {
+    const value = query[key];
+    if (value === undefined) continue;
+    const text = trimmedText(value);
+    if (!text) return { error: key + " must be a nonempty search term." };
+    filters[key] = text.toLowerCase();
+  }
+
+  for (const key of ["dateFrom", "dateTo"] as const) {
+    const value = query[key];
+    if (value === undefined) continue;
+    if (typeof value !== "string") return { error: key + " must be a single date." };
+    const day = parseDay(value);
+    const time = day === undefined ? parseTimestamp(value) : day + (key === "dateTo" ? 86_399_999 : 0);
+    if (time === undefined) return { error: key + " must be a valid date or a timestamp with a timezone." };
+    filters[key] = time;
+  }
+
+  for (const key of ["minPrice", "maxPrice"] as const) {
+    const value = query[key];
+    if (value === undefined) continue;
+    const price = parsePrice(value);
+    if (price === undefined) return { error: key + " must be a nonnegative decimal price." };
+    filters[key] = price;
+  }
+  if (filters.dateFrom !== undefined && filters.dateTo !== undefined && filters.dateFrom > filters.dateTo) {
+    return { error: "The start of the date range must precede or equal the end." };
+  }
+  if (filters.minPrice !== undefined && filters.maxPrice !== undefined && filters.minPrice > filters.maxPrice) {
+    return { error: "Minimum price must not exceed maximum price." };
+  }
+  return filters;
 }

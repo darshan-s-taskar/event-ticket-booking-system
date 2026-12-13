@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { EventDetails } from "./event.service.ts";
+import type { EventDetails, EventFilters } from "./event.service.ts";
 
 type EventRow = {
   id: number;
@@ -22,9 +22,21 @@ export function insertEvent(db: DatabaseSync, event: EventDetails & { availableS
     event.startsAt, event.ticketPricePaise, event.availableSeats) as EventRow | undefined;
 }
 
-export function listUpcoming(db: DatabaseSync, now: number) {
-  return db.prepare("SELECT * FROM events WHERE starts_at > ? ORDER BY starts_at, id")
-    .all(now) as EventRow[];
+export function listUpcoming(db: DatabaseSync, now: number, filters: EventFilters = {}) {
+  const conditions: [string, string | number | undefined][] = [
+    ["starts_at > ?", now],
+    ["instr(lowercase(name), ?) > 0", filters.name],
+    ["instr(lowercase(venue), ?) > 0", filters.venue],
+    ["lowercase(category) = ?", filters.category],
+    ["starts_at >= ?", filters.dateFrom],
+    ["starts_at <= ?", filters.dateTo],
+    ["ticket_price_paise >= ?", filters.minPrice],
+    ["ticket_price_paise <= ?", filters.maxPrice],
+  ];
+  const active = conditions.filter((condition): condition is [string, string | number] => condition[1] !== undefined);
+  const where = active.map(([clause]) => clause).join(" AND ");
+  return db.prepare("SELECT * FROM events WHERE " + where + " ORDER BY starts_at, id")
+    .all(...active.map(([, value]) => value)) as EventRow[];
 }
 
 export function toEventResponse(row: EventRow) {
