@@ -48,7 +48,8 @@ export class ApiError extends Error {
 
 export async function request<T>(path: string, options: RequestInit): Promise<T> {
   const response = await fetch("/api" + path, options);
-  const data = await response.json().catch(() => null);
+  const data = response.status === 204 && options.method === "DELETE"
+    ? undefined : await response.json().catch(() => null);
   if (!response.ok || data === null) {
     throw new ApiError(response.status, data?.error ?? "The server could not complete your request.");
   }

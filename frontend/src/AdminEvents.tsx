@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { messageFor, type UpcomingEvent } from "./api";
+import { ApiError, messageFor, type UpcomingEvent } from "./api";
 import { EventForm, type EventInput } from "./EventForm";
 import { SeatForm } from "./SeatForm";
 import { Results } from "./Results";
@@ -7,7 +7,7 @@ import { Search } from "./Search";
 import { EventDetails, inr } from "./Ticket";
 import type { PageProps } from "./useTicketAction";
 
-type Action = { kind: "create" } | { kind: "edit" | "seats"; event: UpcomingEvent };
+type Action = { kind: "create" } | { kind: "edit" | "seats" | "delete"; event: UpcomingEvent };
 
 export function AdminEvents({ api, busy, setBusy }: PageProps) {
   const [query, setQuery] = useState("");
@@ -41,7 +41,12 @@ export function AdminEvents({ api, busy, setBusy }: PageProps) {
       setAction(undefined);
       setRevision(value => value + 1);
     } catch (err) {
-      setError(messageFor(err));
+      if (action?.kind === "delete" && err instanceof ApiError && err.status === 409) {
+        setError("Events with confirmed or cancelled bookings cannot be deleted.");
+        setAction(undefined);
+      } else {
+        setError(messageFor(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -67,10 +72,31 @@ export function AdminEvents({ api, busy, setBusy }: PageProps) {
     });
   }
 
-  const form = { busy, error, cancel: () => setAction(undefined) };
+  function remove(event: UpcomingEvent) {
+    submit(async () => {
+      await api<void>("/events/" + event.id, { method: "DELETE" });
+      return event.name + " deleted.";
+    });
+  }
+
+  const form = { busy, error, cancel: () => { setError(""); setAction(undefined); } };
   return (
     <>
       {action?.kind === "seats" && <SeatForm {...form} event={action.event} add={addSeats} />}
+      {action?.kind === "delete" && (
+        <section className="editor compact">
+          <h1>Delete {action.event.name}?</h1>
+          <p>{action.event.eventCode} · {action.event.venue}</p>
+          <p>This permanently removes the event. You cannot undo this action.</p>
+          {error && <p role="alert">{error}</p>}
+          <div className="actions">
+            <button className="outline-btn" autoFocus disabled={busy} onClick={form.cancel}>Keep event</button>
+            <button className="danger" disabled={busy} onClick={() => remove(action.event)}>
+              {busy ? "Deleting…" : "Confirm deletion"}
+            </button>
+          </div>
+        </section>
+      )}
       {(action?.kind === "create" || action?.kind === "edit") &&
         <EventForm {...form} event={action.kind === "edit" ? action.event : undefined} save={save} />}
       <div hidden={Boolean(action)}>
@@ -79,11 +105,13 @@ export function AdminEvents({ api, busy, setBusy }: PageProps) {
           <button className="primary" onClick={e => open(e.currentTarget, { kind: "create" })}>New event</button>
         </div>
         <Search onSearch={value => {
+          setError("");
           setNotice("");
           setQuery(value);
           setRevision(revision + 1);
         }} />
         {notice && <p ref={feedback} tabIndex={-1} role="status">{notice}</p>}
+        {!action && error && <p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
         <Results<UpcomingEvent> key={revision} api={api} path={query ? "/events/search?" + query : "/events"}
           empty={query ? "No matching events. Try a different search." : "No upcoming events."}>
           {event => (
@@ -97,6 +125,7 @@ export function AdminEvents({ api, busy, setBusy }: PageProps) {
                   </div>
                   <button className="outline-btn" onClick={e => open(e.currentTarget, { kind: "edit", event })}>Edit</button>
                   <button className="outline-btn" onClick={e => open(e.currentTarget, { kind: "seats", event })}>Add seats</button>
+                  <button className="link" onClick={e => open(e.currentTarget, { kind: "delete", event })}>Delete</button>
                 </div>
               </div>
             </article>
