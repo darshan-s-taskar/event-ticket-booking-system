@@ -57,3 +57,14 @@ test("a conflict reloads the filtered inventory without repeating the booking", 
   expect(await screen.findByRole("button", { name: "Sold out" })).toBeDisabled();
   expect(fetcher.mock.calls[4][0]).toBe("/api/events/search?name=Open");
 });
+
+test("a lost booking response focuses recovery advice without repeating a possibly successful order", async () => {
+  const { user, fetcher } = await signIn(json([show]));
+  await user.click(screen.getByRole("button", { name: "Book" }));
+  fetcher.mockRejectedValueOnce(new TypeError("offline"));
+  await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/check my bookings/i);
+  expect(alert).toHaveFocus();
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(2);
+});
