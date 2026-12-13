@@ -122,3 +122,57 @@ test("create rejects missing fields, invalid prices and unsafe or fractional sea
   await user.click(button("Cancel"));
   expect(button("New event")).toHaveFocus();
 });
+
+test("edit prepopulates details and sends an inventory-free PUT with the exact timestamp and price", async () => {
+  const { user, fetcher } = await manage();
+  const event = { ...show, startsAt: "2099-01-10T18:35:27.123Z", ticketPrice: "90071992547409.91" };
+  fetcher.mockResolvedValueOnce(json([event]));
+  await user.type(screen.getByLabelText("Event name"), "Open{Enter}");
+  await user.click(button("Edit"));
+  const field = (name: string) => screen.getByLabelText(name);
+  expect(field("Event code")).toHaveValue(show.eventCode);
+  expect(field("Event title")).toHaveValue(show.name);
+  expect(field("Event venue")).toHaveValue(show.venue);
+  expect(field("Event category")).toHaveValue(show.category);
+  expect(field("Ticket price (₹)")).toHaveValue(event.ticketPrice);
+  expect(new Date((field("Local start") as HTMLInputElement).value).toISOString()).toBe(event.startsAt);
+  expect(screen.queryByLabelText("Available seats")).toBeNull();
+  await user.type(field("Event title"), " Live");
+  const pending = pendingResponse();
+  const updated = { ...event, name: "Open Air Live", availableSeats: 6 };
+  fetcher.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(json([updated]));
+  await user.dblClick(button("Save changes"));
+  expect(button("Saving…")).toBeDisabled();
+  expect(fetcher).toHaveBeenCalledTimes(5);
+  const [path, options] = fetcher.mock.calls[4];
+  expect(path).toBe("/api/events/42");
+  expect(options?.method).toBe("PUT");
+  expect(new Headers(options?.headers).get("Authorization") === "Bearer " + admin.token).toBe(true);
+  expect(JSON.parse(String(options?.body))).toEqual({
+    eventCode: event.eventCode, name: updated.name, category: event.category,
+    venue: event.venue, startsAt: event.startsAt, ticketPrice: event.ticketPrice,
+  });
+  pending.resolve(json(updated));
+  expect(await screen.findByText(updated.name)).toBeVisible();
+  expect(screen.getByText("6 available")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(/updated/i);
+  expect(fetcher.mock.calls[5][0]).toBe("/api/events/search?name=Open");
+});
+
+test("edit allows correcting duplicate codes and rescheduling in local time", async () => {
+  const { user, fetcher } = await manage();
+  await user.click(button("Edit"));
+  const code = screen.getByLabelText("Event code");
+  fireEvent.change(code, { target: { value: "TAKEN" } });
+  fetcher.mockResolvedValueOnce(json({ error: "Event code is already in use." }, 409));
+  await user.click(button("Save changes"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/code is already in use/i);
+  expect(code).toHaveValue("TAKEN");
+  fireEvent.change(code, { target: { value: show.eventCode } });
+  fireEvent.change(screen.getByLabelText("Local start"), { target: { value: "2099-05-01T16:15" } });
+  fetcher.mockResolvedValueOnce(json(show));
+  await user.click(button("Save changes"));
+  expect(JSON.parse(String(fetcher.mock.calls[4][1]?.body))).toMatchObject({
+    eventCode: show.eventCode, startsAt: new Date(2099, 4, 1, 16, 15).toISOString(),
+  });
+});
