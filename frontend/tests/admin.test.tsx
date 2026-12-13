@@ -286,3 +286,17 @@ test("a lost seat response reloads inventory and warns against submitting twice"
   expect(fetcher.mock.calls[4][0]).toBe("/api/events");
   expect(fetcher).toHaveBeenCalledTimes(5);
 });
+
+test("correcting a rejected event code clears obsolete feedback before the next submit", async () => {
+  const { user, fetcher } = await manage();
+  await user.click(button("Edit"));
+  const code = screen.getByLabelText("Event code");
+  fireEvent.change(code, { target: { value: "TAKEN" } });
+  fetcher.mockResolvedValueOnce(json({ error: "Event code is already in use." }, 409));
+  await user.click(button("Save changes"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/already in use/i);
+  await user.clear(code);
+  await user.type(code, "FREE");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(button("Save changes")).toBeEnabled();
+});
