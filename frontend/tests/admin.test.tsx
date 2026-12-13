@@ -217,3 +217,38 @@ test("adding seats blocks invalid quantities and lets admins correct an inventor
   expect(button("Add seats")).toHaveFocus();
   expect(screen.getByText("8 available")).toBeVisible();
 });
+
+test("deletion requires explicit confirmation, handles an empty 204 and refreshes", async () => {
+  const { user, fetcher } = await manage();
+  await user.click(button("Delete"));
+  expect(screen.getByRole("heading", { name: /Delete Open Air/ })).toBeVisible();
+  expect(button("Keep event")).toHaveFocus();
+  await user.click(button("Keep event"));
+  expect(button("Delete")).toHaveFocus();
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  await user.click(button("Delete"));
+  const pending = pendingResponse();
+  fetcher.mockReturnValueOnce(pending.promise);
+  await user.dblClick(button("Confirm deletion"));
+  expect(button("Deleting…")).toBeDisabled();
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  const [path, options] = fetcher.mock.calls[3];
+  expect(path).toBe("/api/events/42");
+  expect(options?.method).toBe("DELETE");
+  expect(options?.body).toBeUndefined();
+  expect(new Headers(options?.headers).get("Authorization") === "Bearer " + admin.token).toBe(true);
+  pending.resolve(new Response(null, { status: 204 }));
+  expect(await screen.findByText(/Open Air deleted/)).toBeVisible();
+  expect(await screen.findByText("No upcoming events.")).toBeVisible();
+  expect(fetcher.mock.calls[4][0]).toBe("/api/events");
+});
+
+test("deletion conflict explains that confirmed and cancelled bookings both prevent deletion", async () => {
+  const { user, fetcher } = await manage();
+  await user.click(button("Delete"));
+  fetcher.mockResolvedValueOnce(json({ error: "Event cannot be deleted while it has related records." }, 409));
+  await user.click(button("Confirm deletion"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/confirmed or cancelled bookings/i);
+  expect(screen.queryByRole("button", { name: "Confirm deletion" })).toBeNull();
+  expect(button("Delete")).toBeEnabled();
+});
