@@ -24,6 +24,7 @@ export function insertEvent(db: DatabaseSync, event: EventDetails & { availableS
 
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 const SQLITE_CONSTRAINT_FOREIGNKEY = 787;
+const SQLITE_CONSTRAINT_CHECK = 275;
 
 export function updateEvent(db: DatabaseSync, id: number, event: EventDetails) {
   try {
@@ -49,6 +50,21 @@ export function deleteEvent(db: DatabaseSync, id: number) {
   } catch (error) {
     if (error instanceof Error && "errcode" in error && error.errcode === SQLITE_CONSTRAINT_FOREIGNKEY) {
       return "referenced";
+    }
+    throw error;
+  }
+}
+
+export function addSeats(db: DatabaseSync, id: number, seats: number) {
+  try {
+    return db.prepare(`
+      UPDATE events SET available_seats = available_seats + ?
+      WHERE id = ?
+      RETURNING *
+    `).get(seats, id) as EventRow | undefined;
+  } catch (error) {
+    if (error instanceof Error && "errcode" in error && error.errcode === SQLITE_CONSTRAINT_CHECK) {
+      return "seat-limit";
     }
     throw error;
   }

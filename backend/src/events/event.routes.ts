@@ -2,8 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { Router } from "express";
 import { authenticate } from "../middleware/authenticate.ts";
 import { requireAdmin } from "../middleware/requireAdmin.ts";
-import { deleteEvent, insertEvent, listUpcoming, toEventResponse, updateEvent } from "./event.repository.ts";
-import { parseEventId, parseEventUpdate, parseNewEvent, parseSearch } from "./event.service.ts";
+import { addSeats, deleteEvent, insertEvent, listUpcoming, toEventResponse, updateEvent } from "./event.repository.ts";
+import { parseEventId, parseEventUpdate, parseNewEvent, parseSearch, parseSeatsToAdd } from "./event.service.ts";
 
 export function eventRoutes(db: DatabaseSync, secret: string, now: () => number) {
   const router = Router();
@@ -79,6 +79,31 @@ export function eventRoutes(db: DatabaseSync, secret: string, now: () => number)
       return;
     }
     res.status(204).end();
+  });
+
+  router.post("/:id/add-seats", requireAdmin, (req, res) => {
+    const id = parseEventId(req.params.id);
+    if (id === undefined) {
+      res.status(400).json({ error: "Event ID must be a positive whole number." });
+      return;
+    }
+
+    const seats = parseSeatsToAdd(req.body);
+    if (seats === undefined) {
+      res.status(400).json({ error: "Provide a positive whole number in the seats field." });
+      return;
+    }
+
+    const event = addSeats(db, id, seats);
+    if (event === "seat-limit") {
+      res.status(409).json({ error: "Seat availability would exceed the supported limit." });
+      return;
+    }
+    if (!event) {
+      res.status(404).json({ error: "Event not found." });
+      return;
+    }
+    res.json(toEventResponse(event));
   });
 
   return router;

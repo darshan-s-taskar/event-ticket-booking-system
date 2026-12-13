@@ -79,6 +79,12 @@ export function parseEventUpdate(body: unknown) {
   return parseDetails(body);
 }
 
+export function parseSeatsToAdd(body: unknown) {
+  if (!isObject(body) || Object.keys(body).length !== 1) return undefined;
+  const { seats } = body;
+  return typeof seats === "number" && Number.isSafeInteger(seats) && seats > 0 ? seats : undefined;
+}
+
 export function parseEventId(value: string) {
   const id = Number(value);
   return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(id) ? id : undefined;
