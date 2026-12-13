@@ -240,3 +240,29 @@ test("cancel rolls back the status change if restoring seats fails", async ({ db
   await api.post(cancel).set("Authorization", owner).expect(200);
   expect(inventory(db)).toBe(3);
 });
+
+test("capacity reserves room to cancel every confirmed booking after admin seat additions", async ({ db }) => {
+  const limit = Number.MAX_SAFE_INTEGER;
+  const { api, owner, other, admin } = setup(db, limit - 2);
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201);
+  await api.post(book).set("Authorization", other).send({ tickets: 1 }).expect(201);
+  const add = (seats: number) => api.post("/api/events/1/add-seats").set("Authorization", admin).send({ seats });
+  await add(2).expect(200);
+  expect(inventory(db)).toBe(limit - 3);
+  await add(1).expect(409, { error: "Seat availability would exceed the supported limit." });
+  expect(inventory(db)).toBe(limit - 3);
+  await api.post(cancel).set("Authorization", owner).expect(200);
+  expect(inventory(db)).toBe(limit - 1);
+  await add(1).expect(409);
+  await api.post("/api/bookings/2/cancel").set("Authorization", other).expect(200);
+  expect(inventory(db)).toBe(limit);
+  expect(records(db).map((row) => row.status)).toEqual(["cancelled", "cancelled"]);
+});
+
+test("capacity excludes cancelled bookings from the reservation", async ({ db }) => {
+  const { api, owner, admin } = setup(db, Number.MAX_SAFE_INTEGER - 1);
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201);
+  await api.post(cancel).set("Authorization", owner).expect(200);
+  await api.post("/api/events/1/add-seats").set("Authorization", admin).send({ seats: 1 }).expect(200);
+  expect(inventory(db)).toBe(Number.MAX_SAFE_INTEGER);
+});
