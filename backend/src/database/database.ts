@@ -18,6 +18,18 @@ export function openDatabase(filename = process.env.DATABASE_PATH || defaultPath
         role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin'))
       ) STRICT
     `);
+    database.exec(`
+      CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_code TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(event_code)) > 0),
+        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        venue TEXT NOT NULL CHECK (length(trim(venue)) > 0),
+        category TEXT NOT NULL CHECK (length(trim(category)) > 0),
+        starts_at INTEGER NOT NULL,
+        ticket_price_paise INTEGER NOT NULL CHECK (ticket_price_paise BETWEEN 0 AND 9007199254740991),
+        available_seats INTEGER NOT NULL CHECK (available_seats BETWEEN 0 AND 9007199254740991)
+      ) STRICT
+    `);
     return database;
   } catch (error) {
     database.close();
