@@ -89,7 +89,7 @@ export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
     });
   }
 
-  const form = { busy, error, cancel: () => { setError(""); setAction(undefined); } };
+  const form = { busy, error, setError, cancel: () => { setError(""); setAction(undefined); } };
   return (
     <>
       {action?.kind === "seats" && <SeatForm {...form} event={action.event} add={addSeats} />}
