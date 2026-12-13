@@ -25,7 +25,8 @@ export function App() {
         <button disabled={busy} aria-current={history ? "page" : undefined} onClick={() => setHistory(true)}>My bookings</button>
       </nav>
       <button disabled={busy} onClick={() => setSession({})}>Log out</button>
-      <main>{history ? <History api={api} /> : <Events api={api} busy={busy} setBusy={setBusy} />}</main>
+      <main>{history ? <History api={api} busy={busy} setBusy={setBusy} />
+        : <Events api={api} busy={busy} setBusy={setBusy} />}</main>
     </>
   );
 }
