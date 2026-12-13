@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { account, json, pendingResponse, session, show, signIn, start } from "./helpers";
 
 const admin = { ...session, user: { ...account, role: "admin" } };
@@ -299,4 +299,19 @@ test("correcting a rejected event code clears obsolete feedback before the next 
   await user.type(code, "FREE");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(button("Save changes")).toBeEnabled();
+});
+
+test("an event cannot silently move to a later time in a daylight-saving gap", async () => {
+  vi.stubEnv("TZ", "America/New_York");
+  try {
+    const { user, fetcher, fill } = await newEvent();
+    // The local clock advances directly from 01:59 to 03:00 on this date.
+    expect(new Date(2030, 2, 10, 2, 30).getHours()).toBe(3);
+    fill("Local start", "2030-03-10T02:30");
+    await user.click(button("Create event"));
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("alert")).toHaveTextContent(/valid local start/i);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
