@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Router, type Response } from "express";
 import { authenticate } from "../middleware/authenticate.ts";
+import { bookEvent } from "../bookings/booking.routes.ts";
 import { requireAdmin } from "../middleware/requireAdmin.ts";
 import { addSeats, deleteEvent, insertEvent, listUpcoming, toEventResponse, updateEvent } from "./event.repository.ts";
 import { parseEventId, parseEventUpdate, parseNewEvent, parseSearch, parseSeatsToAdd } from "./event.service.ts";
@@ -14,6 +15,7 @@ function readEventId(value: string, res: Response) {
 export function eventRoutes(db: DatabaseSync, secret: string, now: () => number) {
   const router = Router();
   router.use(authenticate(db, secret));
+  router.post("/:id/book", bookEvent(db, now));
 
   router.get("/", (_req, res) => {
     res.json(listUpcoming(db, now()).map(toEventResponse));
