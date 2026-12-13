@@ -20,8 +20,10 @@ export function start() {
 }
 
 export async function enterCredentials(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Email address"), account.email);
-  await user.type(screen.getByLabelText("Password"), password);
+  await user.click(screen.getByLabelText("Email address"));
+  await user.paste(account.email);
+  await user.click(screen.getByLabelText("Password"));
+  await user.paste(password);
 }
 
 export const show = {
