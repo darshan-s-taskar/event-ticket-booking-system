@@ -9,6 +9,10 @@ import { AdminEvents } from "./AdminEvents";
 type Page = "Events" | "My bookings" | "Manage events";
 type LoginState = { api?: CustomerApi; expired?: boolean; admin?: boolean; denied?: boolean };
 
+function focusMessage(node: HTMLParagraphElement | null) {
+  node?.focus();
+}
+
 export function App() {
   const [{ api, expired, admin, denied }, setSession] = useState<LoginState>({});
   const [busy, setBusy] = useState(false);
@@ -46,7 +50,7 @@ export function App() {
         </div>
       </header>
       <main className="wrap dashboard">
-        {denied && <p role="alert" tabIndex={-1} ref={node => { node?.focus(); }}>
+        {denied && <p role="alert" tabIndex={-1} ref={focusMessage}>
           You no longer have administrator access. You can still book tickets.
         </p>}
         {page === "My bookings" && <History {...props} />}

@@ -9,6 +9,30 @@ import type { PageProps } from "./useTicketAction";
 
 type Action = { kind: "create" } | { kind: "edit" | "seats" | "delete"; event: UpcomingEvent };
 
+type RowProps = {
+  event: UpcomingEvent;
+  open: (button: HTMLButtonElement, action: Action) => void;
+};
+
+function AdminRow({ event, open }: RowProps) {
+  return (
+    <article aria-label={event.name}>
+      <div className="ticket managed">
+        <EventDetails event={event} />
+        <div className="stub">
+          <div className="cost">
+            <strong>{inr(event.ticketPrice)}</strong>
+            <span>{event.availableSeats} available</span>
+          </div>
+          <button className="outline-btn" onClick={e => open(e.currentTarget, { kind: "edit", event })}>Edit</button>
+          <button className="outline-btn" onClick={e => open(e.currentTarget, { kind: "seats", event })}>Add seats</button>
+          <button className="link" onClick={e => open(e.currentTarget, { kind: "delete", event })}>Delete</button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 type AdminProps = PageProps & { onDenied: () => void };
 
 export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
@@ -89,7 +113,12 @@ export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
     });
   }
 
-  const form = { busy, error, setError, cancel: () => { setError(""); setAction(undefined); } };
+  function cancel() {
+    setError("");
+    setAction(undefined);
+  }
+
+  const form = { busy, error, setError, cancel };
   return (
     <>
       {action?.kind === "seats" && <SeatForm {...form} event={action.event} add={addSeats} />}
@@ -101,7 +130,7 @@ export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
             <p>This permanently removes the event. You cannot undo this action.</p>
             {error && <p role="alert">{error}</p>}
             <div className="actions">
-              <button className="outline-btn" autoFocus disabled={busy} onClick={form.cancel}>Keep event</button>
+              <button className="outline-btn" autoFocus disabled={busy} onClick={cancel}>Keep event</button>
               <button className="danger" disabled={busy} onClick={() => remove(action.event)}>
                 {busy ? "Deleting…" : "Confirm deletion"}
               </button>
@@ -131,22 +160,7 @@ export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
         {!action && error && <p ref={feedback} tabIndex={-1} role="alert">{error}</p>}
         <Results<UpcomingEvent> key={revision} api={api} path={query ? "/events/search?" + query : "/events"}
           empty={query ? "No matching events. Try a different search." : "No upcoming events."}>
-          {event => (
-            <article key={event.id} aria-label={event.name}>
-              <div className="ticket managed">
-                <EventDetails event={event} />
-                <div className="stub">
-                  <div className="cost">
-                    <strong>{inr(event.ticketPrice)}</strong>
-                    <span>{event.availableSeats} available</span>
-                  </div>
-                  <button className="outline-btn" onClick={e => open(e.currentTarget, { kind: "edit", event })}>Edit</button>
-                  <button className="outline-btn" onClick={e => open(e.currentTarget, { kind: "seats", event })}>Add seats</button>
-                  <button className="link" onClick={e => open(e.currentTarget, { kind: "delete", event })}>Delete</button>
-                </div>
-              </div>
-            </article>
-          )}
+          {event => <AdminRow key={event.id} event={event} open={open} />}
         </Results>
       </div>
     </>

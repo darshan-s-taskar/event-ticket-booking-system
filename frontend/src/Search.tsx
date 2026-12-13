@@ -1,6 +1,5 @@
 import { Icon } from "./Brand";
 import { useState, type FormEvent } from "react";
-
 import { parsePrice } from "./price";
 
 function searchQuery(form: HTMLFormElement) {
