@@ -14,7 +14,7 @@ export function OrderForm({ event, busy, onBook }: Props) {
     : paise > Number.MAX_SAFE_INTEGER ? "Total exceeds the booking limit." : "";
 
   return (
-    <form aria-label={"Book " + event.name} onSubmit={e => {
+    <form className="review" aria-label={"Book " + event.name} onSubmit={e => {
       e.preventDefault();
       if (!busy && !error) onBook(tickets);
     }}>
@@ -23,7 +23,7 @@ export function OrderForm({ event, busy, onBook }: Props) {
       {error ? <p role="alert">{error}</p> : <div aria-live="polite">
         Estimated total <strong>{inr(total.slice(0, -2) + "." + total.slice(-2))}</strong>
       </div>}
-      <button disabled={busy || Boolean(error)}>{busy ? "Booking…" : "Confirm booking"}</button>
+      <button className="primary" disabled={busy || Boolean(error)}>{busy ? "Booking…" : "Confirm booking"}</button>
     </form>
   );
 }

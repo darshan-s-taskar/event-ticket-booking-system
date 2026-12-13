@@ -44,13 +44,20 @@ function EventRow({ event, busy, book }: RowProps) {
   const started = useStarted(event.startsAt);
   const seats = event.availableSeats;
   return (
-    <article>
-      <EventDetails event={event} />
-      <strong>{inr(event.ticketPrice)}</strong>
-      <span>{seats} {seats === 1 ? "seat" : "seats"} left</span>
-      <button disabled={started || !seats || busy} aria-expanded={open && !started} onClick={() => setOpen(!open)}>
-        {started ? "Started" : !seats ? "Sold out" : open ? "Close" : "Book"}
-      </button>
+    <article aria-label={event.name}>
+      <div className="ticket">
+        <EventDetails event={event} />
+        <div className="stub">
+          <div className="cost">
+            <strong>{inr(event.ticketPrice)}</strong>
+            <span>{seats} {seats === 1 ? "seat" : "seats"} left</span>
+          </div>
+          <button className="dark" disabled={started || !seats || busy}
+            aria-expanded={open && !started} onClick={() => setOpen(!open)}>
+            {started ? "Started" : !seats ? "Sold out" : open ? "Close" : "Book"}
+          </button>
+        </div>
+      </div>
       {open && !started && <OrderForm event={event} busy={busy} onBook={tickets => book(event, tickets)} />}
     </article>
   );

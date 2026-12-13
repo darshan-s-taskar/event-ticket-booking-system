@@ -1,3 +1,4 @@
+import { Brand, Icon } from "./Brand";
 import { useState } from "react";
 import { customerApi, type CustomerApi, type Session } from "./api";
 import { Events } from "./Events";
@@ -20,13 +21,24 @@ export function App() {
   if (!api) return <Auth onLogin={login} expired={Boolean(expired)} />;
   return (
     <>
-      <nav>
-        <button disabled={busy} aria-current={!history ? "page" : undefined} onClick={() => setHistory(false)}>Events</button>
-        <button disabled={busy} aria-current={history ? "page" : undefined} onClick={() => setHistory(true)}>My bookings</button>
-      </nav>
-      <button disabled={busy} onClick={() => setSession({})}>Log out</button>
-      <main>{history ? <History api={api} busy={busy} setBusy={setBusy} />
-        : <Events api={api} busy={busy} setBusy={setBusy} />}</main>
+      <header>
+        <div className="wrap">
+          <Brand />
+          <nav aria-label="Customer">
+            <button disabled={busy} aria-current={!history ? "page" : undefined}
+              onClick={() => setHistory(false)}>Events</button>
+            <button disabled={busy} aria-current={history ? "page" : undefined}
+              onClick={() => setHistory(true)}>My bookings</button>
+          </nav>
+          <button className="logout" disabled={busy} onClick={() => setSession({})}>
+            <Icon name="logout" /> Log out
+          </button>
+        </div>
+      </header>
+      <main className="wrap dashboard">
+        {history ? <History api={api} busy={busy} setBusy={setBusy} />
+          : <Events api={api} busy={busy} setBusy={setBusy} />}
+      </main>
     </>
   );
 }

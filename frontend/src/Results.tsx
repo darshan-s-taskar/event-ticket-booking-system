@@ -23,8 +23,8 @@ export function Results<T>({ api, path, empty, children }: Props<T>) {
     return () => controller.abort();
   }, [api, path, retry]);
 
-  if (error) return <div role="alert">{error} <button onClick={() => setRetry(retry + 1)}>Try again</button></div>;
-  if (!items) return <p role="status">Loading…</p>;
-  if (!items.length) return <p role="status">{empty}</p>;
+  if (error) return <div role="alert">{error} <button className="link" onClick={() => setRetry(retry + 1)}>Try again</button></div>;
+  if (!items) return <p className="empty" role="status">Loading…</p>;
+  if (!items.length) return <p className="empty" role="status">{empty}</p>;
   return <div className="grid gap-4">{items.map(children)}</div>;
 }

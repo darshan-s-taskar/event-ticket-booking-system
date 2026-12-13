@@ -34,20 +34,31 @@ function BookingRow({ entry, busy, cancel }: RowProps) {
   const started = useStarted(entry.event.startsAt);
   const confirmed = entry.status === "confirmed";
   return (
-    <article>
-      <EventDetails event={entry.event} />
-      <p>Booked <time dateTime={entry.bookedAt}>{new Date(entry.bookedAt).toLocaleString("en-IN")}</time></p>
-      <strong>{inr(entry.totalPrice)}</strong>
-      <span>{entry.tickets} {entry.tickets === 1 ? "ticket" : "tickets"}</span>
-      <span>{confirmed ? "Confirmed" : "Cancelled"}</span>
-      {confirmed && !started && <>
-        <button disabled={busy} aria-expanded={confirm} onClick={() => setConfirm(!confirm)}>Cancel booking</button>
-        {confirm && <div>
-          <p>Cancel all tickets for {entry.event.name}?</p>
-          <button disabled={busy} onClick={() => setConfirm(false)}>Keep tickets</button>
-          <button disabled={busy} onClick={() => cancel(entry)}>{busy ? "Cancelling…" : "Confirm cancellation"}</button>
-        </div>}
-      </>}
+    <article aria-label={entry.event.name}>
+      <div className="ticket">
+        <EventDetails event={entry.event} />
+        <div className="stub">
+          <div className="cost">
+            <strong>{inr(entry.totalPrice)}</strong>
+            <span>{entry.tickets} {entry.tickets === 1 ? "ticket" : "tickets"}</span>
+          </div>
+          <span className={confirmed ? "confirmed" : "cancelled"}>{confirmed ? "Confirmed" : "Cancelled"}</span>
+        </div>
+      </div>
+      <div className="record">
+        <p>#{entry.id} · Booked <time dateTime={entry.bookedAt}>{new Date(entry.bookedAt).toLocaleString("en-IN", {
+          day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+        })}</time></p>
+        {confirmed && !started && <button className="link" disabled={busy} aria-expanded={confirm}
+          onClick={() => setConfirm(!confirm)}>Cancel booking</button>}
+      </div>
+      {confirm && !started && <div className="review">
+        <p>Cancel all tickets for {entry.event.name}?</p>
+        <button className="outline-btn" disabled={busy} onClick={() => setConfirm(false)}>Keep tickets</button>
+        <button className="danger" disabled={busy} onClick={() => cancel(entry)}>
+          {busy ? "Cancelling…" : "Confirm cancellation"}
+        </button>
+      </div>}
     </article>
   );
 }

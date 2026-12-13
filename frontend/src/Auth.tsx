@@ -1,3 +1,4 @@
+import { Brand, Icon } from "./Brand";
 import { useState, type FormEvent } from "react";
 import { messageFor, request, type Session, type User } from "./api";
 
@@ -46,24 +47,47 @@ export function Auth({ onLogin, expired }: { onLogin: (session: Session) => void
   }
 
   return (
-    <main>
-      <h1>{register ? "Create your account" : "Welcome back"}</h1>
-      <form onSubmit={submit} noValidate>
-        <label htmlFor="email">Email address</label>
-        <input id="email" type="email" autoComplete="email" required value={email}
-          onChange={e => setEmail(e.target.value)} disabled={busy} />
-        <label htmlFor="password">Password</label>
-        <input key={String(register)} id="password" name="password" type="password"
-          autoComplete={register ? "new-password" : "current-password"} required disabled={busy} />
-        {error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-        <button disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
-      </form>
-      <button disabled={busy} onClick={() => {
-        setRegister(!register);
-        setError("");
-        setNotice("");
-      }}>{register ? "Sign in" : "Create account"}</button>
+    <main className="auth">
+      <div className="cover">
+        <Brand />
+        <p aria-hidden="true">See you in<br /><em>the crowd.</em></p>
+      </div>
+      <div className="auth-panel">
+        <div className="w-full max-w-[390px]">
+          <h1>{register ? "Create your account" : "Welcome back"}</h1>
+          <p className="subtitle">{register ? "Sign up to find events and book tickets."
+            : "Sign in to book events and manage your tickets."}</p>
+          <form onSubmit={submit} noValidate>
+            <label htmlFor="email">Email address</label>
+            <div className="with-icon mb-5">
+              <Icon name="mail" />
+              <input id="email" type="email" autoComplete="email" required value={email}
+                placeholder="you@example.com" onChange={e => setEmail(e.target.value)} disabled={busy} />
+            </div>
+            <label htmlFor="password">Password</label>
+            <div className="with-icon">
+              <Icon name="lock" />
+              <input key={String(register)} id="password" name="password" type="password"
+                placeholder={register ? "8 to 128 characters" : "Enter your password"}
+                autoComplete={register ? "new-password" : "current-password"} required disabled={busy} />
+            </div>
+            {error && <p role="alert">{error}</p>}
+            {notice && <p role="status">{notice}</p>}
+            <button className="primary mt-7 w-full" disabled={busy}>
+              {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
+              <Icon name="arrow" />
+            </button>
+          </form>
+          <p className="switch">
+            {register ? "Already have an account?" : "New to Frontrow?"}{" "}
+            <button className="link" disabled={busy} onClick={() => {
+              setRegister(!register);
+              setError("");
+              setNotice("");
+            }}>{register ? "Sign in" : "Create account"}</button>
+          </p>
+        </div>
+      </div>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { Icon } from "./Brand";
 import { useState, type FormEvent } from "react";
 
 function parsePrice(value: string) {
@@ -45,17 +46,22 @@ export function Search({ onSearch }: { onSearch: (query: string) => void }) {
   }
 
   return (
-    <form role="search" onSubmit={search} onReset={() => {
+    <form className="search" role="search" onSubmit={search} onReset={() => {
       setFiltered(false);
       setError("");
       onSearch("");
     }}>
-      <label className="sr-only" htmlFor="name">Event name</label>
-      <input type="search" name="name" id="name" placeholder="Search by event name" />
-      <button type="button" aria-expanded={expanded} aria-controls="filters"
-        onClick={() => setExpanded(!expanded)}>Filters</button>
-      <button>Search</button>
-      {(filtered || expanded) && <button type="reset">Reset</button>}
+      <div className="search-bar">
+        <label className="sr-only" htmlFor="name">Event name</label>
+        <div className="with-icon">
+          <Icon name="search" />
+          <input type="search" name="name" id="name" placeholder="Search by event name" />
+        </div>
+        <button className="outline-btn" type="button" aria-expanded={expanded} aria-controls="filters"
+          onClick={() => setExpanded(!expanded)}><Icon name="filter" /> Filters</button>
+        <button className="primary">Search</button>
+        {(filtered || expanded) && <button className="link" type="reset">Reset</button>}
+      </div>
       <div id="filters" hidden={!expanded}>
         <label>Venue<input name="venue" /></label>
         <label>Category<input name="category" placeholder="Exact category" /></label>
