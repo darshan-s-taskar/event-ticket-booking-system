@@ -93,6 +93,16 @@ test("booking rolls back the deduction on insert failure and the connection rema
   await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201, confirmed);
 });
 
+test("a skipped insert cannot commit a seat deduction without a booking", async ({ db }) => {
+  const { api, owner } = setup(db);
+  db.exec("CREATE TEMP TRIGGER skip_booking BEFORE INSERT ON bookings BEGIN SELECT RAISE(IGNORE); END");
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 })
+    .expect(500, { error: "Internal server error." });
+  expect(inventory(db)).toBe(3);
+  expect(records(db)).toEqual([]);
+  expect(db.isTransaction).toBe(false);
+});
+
 test.for([
   {}, { tickets: 0 }, { tickets: -1 }, { tickets: 1.5 }, { tickets: "2" }, { tickets: null },
   { tickets: true }, { tickets: [] }, { seats: 1 }, { tickets: 1, userId: 2 },
