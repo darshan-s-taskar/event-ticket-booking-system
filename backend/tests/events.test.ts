@@ -71,6 +71,77 @@ test("listing returns an empty array when there are no upcoming events", async (
   await api.get(path).set("Authorization", user).expect(200, []);
 });
 
+function searchable(db: DatabaseSync) {
+  const start = seedEvent(db, "START", {
+    name: "Jazz 100%_ Live", venue: "Café Hall", category: "Concert",
+    startsAt: "2030-06-11T00:00:00.000Z", ticketPrice: "10.10",
+  });
+  const end = seedEvent(db, "END", {
+    name: "Jazz Evening", venue: "City Arena", category: "Concert",
+    startsAt: "2030-06-12T23:59:59.999Z", ticketPrice: "20.20",
+  });
+  seedEvent(db, "LATER", {
+    name: "Jazz After Hours", venue: "Café Hall", category: "Concert",
+    startsAt: "2030-06-13T00:00:00.000Z", ticketPrice: "5.00",
+  });
+  const other = seedEvent(db, "OTHER", {
+    name: "City Theatre", venue: "Town Hall", category: "Theatre",
+    startsAt: "2030-06-10T23:59:59.999Z", ticketPrice: "5.00",
+  });
+  seedEvent(db, "PAST", {
+    ...start, eventCode: "PAST", startsAt: "2030-06-09T00:00:00.000Z",
+  });
+  return { start, end, other };
+}
+
+test("search requires authentication and combines all filter dimensions", async ({ db }) => {
+  const { api, user } = eventApi(db, () => now);
+  const { start } = searchable(db);
+  const filters = { name: "jAzZ", venue: "CAFÉ", category: "concert", dateFrom: "2030-06-11",
+    dateTo: "2030-06-12", minPrice: "10.10", maxPrice: "20.20" };
+  await api.get(path + "/search").query(filters).expect(401);
+  await api.get(path + "/search").set("Authorization", "Bearer invalid").expect(401);
+  await api.get(path + "/search").set("Authorization", user).query(filters).expect(200, [start]);
+});
+
+test.for([
+  [{ name: "100%_" }, ["start"]],
+  [{ name: "jazz eve" }, ["end"]],
+  [{ venue: "CAFÉ HALL", maxPrice: "6" }, ["LATER"]],
+  [{ venue: "city ARENA" }, ["end"]],
+  [{ category: "THEATRE" }, ["other"]],
+  [{ category: "thea" }, []],
+  [{ dateFrom: "2030-06-11", dateTo: "2030-06-12" }, ["start", "end"]],
+  [{ dateFrom: "2030-06-11T05:30:00+05:30", dateTo: "2030-06-11T00:00:00Z" }, ["start"]],
+  [{ minPrice: "10.10", maxPrice: "20.20" }, ["start", "end"]],
+  [{ minPrice: "20.21" }, []],
+  [{ name: "no results" }, []],
+] as const)("search applies %j across upcoming events", async ([query, expected], { db }) => {
+  const { api, user } = eventApi(db, () => now);
+  const { start, end, other } = searchable(db);
+  const rows = { start, end, other };
+  const response = await api.get(path + "/search").set("Authorization", user).query(query).expect(200);
+  expect(response.body.map((item: typeof publicEvent) => item.eventCode)).toEqual(
+    expected.map((key) => key === "LATER" ? key : rows[key].eventCode),
+  );
+});
+
+test.for([
+  "dateFrom=2030-02-30", "dateTo=2030-06-12T10%3A00", "dateFrom=2030-06-12&dateTo=2030-06-11",
+  "minPrice=1.001", "maxPrice=-1", "minPrice=20&maxPrice=10", "name=a&name=b",
+])("search rejects invalid query %s", async (query, { db }) => {
+  const { api, user } = eventApi(db, () => now);
+  const response = await api.get(path + "/search?" + query).set("Authorization", user).expect(400);
+  expect(response.body).toEqual({ error: expect.any(String) });
+});
+
+test("search without filters returns the same upcoming results as the listing", async ({ db }) => {
+  const { api, user } = eventApi(db, () => now);
+  searchable(db);
+  const listing = await api.get(path).set("Authorization", user).expect(200);
+  await api.get(path + "/search").set("Authorization", user).expect(200, listing.body);
+});
+
 test("create persists a normalized code, UTC start, integer price and seat count", async ({ db }) => {
   const { api, admin } = eventApi(db);
   await api.post(path).set("Authorization", admin)
