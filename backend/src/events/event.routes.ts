@@ -1,9 +1,15 @@
 import type { DatabaseSync } from "node:sqlite";
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { authenticate } from "../middleware/authenticate.ts";
 import { requireAdmin } from "../middleware/requireAdmin.ts";
 import { addSeats, deleteEvent, insertEvent, listUpcoming, toEventResponse, updateEvent } from "./event.repository.ts";
 import { parseEventId, parseEventUpdate, parseNewEvent, parseSearch, parseSeatsToAdd } from "./event.service.ts";
+
+function readEventId(value: string, res: Response) {
+  const id = parseEventId(value);
+  if (id === undefined) res.status(400).json({ error: "Event ID must be a positive whole number." });
+  return id;
+}
 
 export function eventRoutes(db: DatabaseSync, secret: string, now: () => number) {
   const router = Router();
@@ -38,11 +44,8 @@ export function eventRoutes(db: DatabaseSync, secret: string, now: () => number)
   });
 
   router.put("/:id", requireAdmin, (req, res) => {
-    const id = parseEventId(req.params.id);
-    if (id === undefined) {
-      res.status(400).json({ error: "Event ID must be a positive whole number." });
-      return;
-    }
+    const id = readEventId(req.params.id, res);
+    if (id === undefined) return;
 
     const input = parseEventUpdate(req.body);
     if ("error" in input) {
@@ -63,11 +66,8 @@ export function eventRoutes(db: DatabaseSync, secret: string, now: () => number)
   });
 
   router.delete("/:id", requireAdmin, (req, res) => {
-    const id = parseEventId(req.params.id);
-    if (id === undefined) {
-      res.status(400).json({ error: "Event ID must be a positive whole number." });
-      return;
-    }
+    const id = readEventId(req.params.id, res);
+    if (id === undefined) return;
 
     const result = deleteEvent(db, id);
     if (result === "referenced") {
@@ -82,11 +82,8 @@ export function eventRoutes(db: DatabaseSync, secret: string, now: () => number)
   });
 
   router.post("/:id/add-seats", requireAdmin, (req, res) => {
-    const id = parseEventId(req.params.id);
-    if (id === undefined) {
-      res.status(400).json({ error: "Event ID must be a positive whole number." });
-      return;
-    }
+    const id = readEventId(req.params.id, res);
+    if (id === undefined) return;
 
     const seats = parseSeatsToAdd(req.body);
     if (seats === undefined) {

@@ -17,7 +17,7 @@ export type EventFilters = {
   maxPrice?: number;
 };
 
-export function parsePrice(value: unknown): number | undefined {
+function parsePrice(value: unknown): number | undefined {
   if (typeof value !== "string" || !/^\d{1,14}(?:\.\d{1,2})?$/.test(value)) return undefined;
   const [whole, fraction = ""] = value.split(".");
   const paise = Number(whole + fraction.padEnd(2, "0"));
