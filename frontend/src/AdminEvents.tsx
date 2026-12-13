@@ -46,8 +46,9 @@ export function AdminEvents({ api, busy, setBusy, onDenied }: AdminProps) {
       const status = err instanceof ApiError ? err.status : undefined;
       if (status === 403) {
         onDenied();
-      } else if (status === 404) {
-        setError("This event is no longer available. The list has been refreshed.");
+      } else if (status === 404 || !status || status >= 500 || status < 400) {
+        setError(status === 404 ? "This event is no longer available."
+          : "Unable to confirm the change. Check the event list before retrying.");
         setAction(undefined);
         setRevision(value => value + 1);
       } else if (action?.kind === "delete" && status === 409) {
