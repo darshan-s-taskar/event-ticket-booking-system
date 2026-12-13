@@ -24,7 +24,6 @@ export function insertEvent(db: DatabaseSync, event: EventDetails & { availableS
 
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 const SQLITE_CONSTRAINT_FOREIGNKEY = 787;
-const SQLITE_CONSTRAINT_CHECK = 275;
 
 export function updateEvent(db: DatabaseSync, id: number, event: EventDetails) {
   try {
@@ -56,18 +55,17 @@ export function deleteEvent(db: DatabaseSync, id: number) {
 }
 
 export function addSeats(db: DatabaseSync, id: number, seats: number) {
-  try {
-    return db.prepare(`
-      UPDATE events SET available_seats = available_seats + ?
-      WHERE id = ?
-      RETURNING *
-    `).get(seats, id) as EventRow | undefined;
-  } catch (error) {
-    if (error instanceof Error && "errcode" in error && error.errcode === SQLITE_CONSTRAINT_CHECK) {
-      return "seat-limit";
-    }
-    throw error;
-  }
+  // Every confirmed ticket must still fit if its owner later cancels.
+  const updated = db.prepare(`
+    UPDATE events SET available_seats = available_seats + ?
+    WHERE id = ? AND available_seats <= ? - (
+      SELECT COALESCE(SUM(tickets), 0) FROM bookings
+      WHERE event_id = events.id AND status = 'confirmed'
+    )
+    RETURNING *
+  `).get(seats, id, Number.MAX_SAFE_INTEGER - seats) as EventRow | undefined;
+  if (updated) return updated;
+  return db.prepare("SELECT id FROM events WHERE id = ?").get(id) ? "seat-limit" : undefined;
 }
 
 export function listUpcoming(db: DatabaseSync, now: number, filters: EventFilters = {}) {
