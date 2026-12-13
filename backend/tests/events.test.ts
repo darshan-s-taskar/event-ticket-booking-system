@@ -230,6 +230,55 @@ test("delete rejects a malformed event ID", async ({ db }) => {
   await api.delete(path + "/-1").set("Authorization", admin).expect(400);
 });
 
+test("add-seats requires authentication and admin rights on the actual route", async ({ db }) => {
+  const { api, user } = eventApi(db);
+  const existing = seedEvent(db, event.eventCode);
+  const target = path + "/" + existing.id + "/add-seats";
+  await api.post(target).send({ seats: 50 }).expect(401);
+  await api.post(target).set("Authorization", user).send({ seats: 50 }).expect(403);
+  expect(db.prepare("SELECT available_seats FROM events").get()).toEqual({ available_seats: 50 });
+});
+
+test("add-seats increases the selected event's inventory by the supplied whole number", async ({ db }) => {
+  const { api, admin } = eventApi(db, () => now);
+  const existing = seedEvent(db, event.eventCode, { availableSeats: 0 });
+  const other = seedEvent(db, "UNCHANGED");
+  const updated = { ...existing, availableSeats: 50 };
+  await api.post(path + "/" + existing.id + "/add-seats").set("Authorization", admin)
+    .send({ seats: 50 }).expect(200, updated);
+  await api.get(path).set("Authorization", admin).expect(200, [updated, other]);
+});
+
+test.for([
+  {}, { tickets: 5 }, { seats: 0 }, { seats: -1 }, { seats: 1.5 }, { seats: "50" },
+  { seats: null }, { seats: Number.MAX_SAFE_INTEGER + 1 }, { seats: 1, availableSeats: 500 },
+])("add-seats rejects %j without changing inventory", async (body, { db }) => {
+  const { api, admin } = eventApi(db);
+  const existing = seedEvent(db, event.eventCode);
+  const response = await api.post(path + "/" + existing.id + "/add-seats").set("Authorization", admin)
+    .send(body).expect(400);
+  expect(response.body).toEqual({ error: expect.any(String) });
+  expect(db.prepare("SELECT available_seats FROM events").get()).toEqual({ available_seats: 50 });
+});
+
+test("add-seats rejects overflow and leaves the last safe inventory unchanged", async ({ db }) => {
+  const { api, admin } = eventApi(db);
+  const max = Number.MAX_SAFE_INTEGER;
+  const existing = seedEvent(db, event.eventCode, { availableSeats: max - 1 });
+  const target = path + "/" + existing.id + "/add-seats";
+  await api.post(target).set("Authorization", admin).send({ seats: 1 }).expect(200, { ...existing, availableSeats: max });
+  await api.post(target).set("Authorization", admin).send({ seats: 1 })
+    .expect(409, { error: "Seat availability would exceed the supported limit." });
+  expect(db.prepare("SELECT available_seats FROM events").get()).toEqual({ available_seats: max });
+});
+
+test("add-seats rejects malformed IDs and returns 404 for a missing event", async ({ db }) => {
+  const { api, admin } = eventApi(db);
+  await api.post(path + "/x/add-seats").set("Authorization", admin).send({ seats: 1 }).expect(400);
+  await api.post(path + "/1/add-seats").set("Authorization", admin).send({ seats: 1 })
+    .expect(404, { error: "Event not found." });
+});
+
 test("create persists a normalized code, UTC start, integer price and seat count", async ({ db }) => {
   const { api, admin } = eventApi(db);
   await api.post(path).set("Authorization", admin)
