@@ -165,3 +165,78 @@ test("history stays private and preserves prices after an administrator edits an
   await api.get(history).query({ userId: 1 }).set("Authorization", admin).expect(200, []);
   expect(records(db).map((row) => row.total_price_paise)).toEqual([2002, 2505, 2505]);
 });
+
+const cancel = "/api/bookings/1/cancel";
+
+test("cancel requires a valid JWT and the owner, even for an administrator", async ({ db }) => {
+  const { api, owner, other, admin } = setup(db);
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201);
+  const before = records(db);
+  await api.post(cancel).expect(401);
+  await api.post(cancel).set("Authorization", "Bearer invalid").expect(401);
+  for (const unauthorized of [other, admin]) {
+    await api.post(cancel).set("Authorization", unauthorized).send({ userId: 1 })
+      .expect(403, { error: "Only the booking owner can cancel." });
+  }
+  expect(inventory(db)).toBe(1);
+  expect(records(db)).toEqual(before);
+});
+
+test("cancel restores exactly once and retains cancelled history and deletion protection", async ({ db }) => {
+  const { api, owner, admin } = setup(db);
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201);
+  await api.post(book).set("Authorization", owner).send({ tickets: 1 }).expect(201);
+  const cancelled = { ...confirmed, status: "cancelled" };
+  await api.post(cancel).set("Authorization", owner).expect(200, cancelled);
+  expect(inventory(db)).toBe(2);
+  await api.post(cancel).set("Authorization", owner)
+    .expect(409, { error: "Booking is already cancelled." });
+  expect(inventory(db)).toBe(2);
+  await api.get(history).set("Authorization", owner).expect(200, [
+    { ...confirmed, id: 2, tickets: 1, totalPrice: "10.01", event: eventInfo },
+    { ...cancelled, event: eventInfo },
+  ]);
+  await api.post("/api/bookings/2/cancel").set("Authorization", owner).expect(200);
+  expect(inventory(db)).toBe(3);
+  await api.delete("/api/events/1").set("Authorization", admin).expect(409);
+  expect(records(db).map((row) => row.status)).toEqual(["cancelled", "cancelled"]);
+});
+
+test("cancel allows an admin to cancel their own booking", async ({ db }) => {
+  const { api, admin } = setup(db);
+  await api.post(book).set("Authorization", admin).send({ tickets: 2 }).expect(201);
+  await api.post(cancel).set("Authorization", admin).expect(200, { ...confirmed, status: "cancelled" });
+  expect(inventory(db)).toBe(3);
+});
+
+test.for([start, start + 1])("cancel rejects an event starting now or in the past at %i", async (time, { db }) => {
+  const { api, owner, clock } = setup(db);
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201);
+  clock.time = time;
+  await api.post(cancel).set("Authorization", owner).expect(409, { error: "Event has already started." });
+  expect(inventory(db)).toBe(1);
+  expect(records(db)[0].status).toBe("confirmed");
+});
+
+test("cancel validates booking IDs and reports missing bookings", async ({ db }) => {
+  const { api, owner } = setup(db);
+  await api.post("/api/bookings/0/cancel").set("Authorization", owner).expect(400);
+  await api.post(cancel).set("Authorization", owner).expect(404, { error: "Booking not found." });
+});
+
+test("cancel rolls back the status change if restoring seats fails", async ({ db }) => {
+  const { api, owner } = setup(db);
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201);
+  db.exec(`
+    CREATE TEMP TRIGGER fail_restore BEFORE UPDATE OF available_seats ON events
+    WHEN (SELECT status FROM bookings WHERE id = 1) = 'cancelled'
+    BEGIN SELECT RAISE(ABORT, 'forced restoration error'); END
+  `);
+  await api.post(cancel).set("Authorization", owner).expect(500, { error: "Internal server error." });
+  expect(inventory(db)).toBe(1);
+  expect(records(db)[0].status).toBe("confirmed");
+  expect(db.isTransaction).toBe(false);
+  db.exec("DROP TRIGGER fail_restore");
+  await api.post(cancel).set("Authorization", owner).expect(200);
+  expect(inventory(db)).toBe(3);
+});
