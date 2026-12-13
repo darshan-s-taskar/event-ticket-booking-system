@@ -3,7 +3,7 @@ import { Router, type RequestHandler } from "express";
 import { authenticate } from "../middleware/authenticate.ts";
 import { parseEventId } from "../events/event.service.ts";
 import { listUserBookings, type Booking } from "./booking.repository.ts";
-import { bookTickets } from "./booking.service.ts";
+import { bookTickets, cancelBooking } from "./booking.service.ts";
 
 function bookingResponse(row: Booking) {
   const paise = String(row.total_price_paise).padStart(3, "0");
@@ -17,7 +17,7 @@ function bookingResponse(row: Booking) {
   };
 }
 
-export function bookingRoutes(db: DatabaseSync, secret: string) {
+export function bookingRoutes(db: DatabaseSync, secret: string, now: () => number) {
   const router = Router();
   router.use(authenticate(db, secret));
 
@@ -33,6 +33,26 @@ export function bookingRoutes(db: DatabaseSync, secret: string) {
         startsAt: new Date(row.starts_at).toISOString(),
       },
     })));
+  });
+
+  router.post("/:id/cancel", (req, res) => {
+    const id = Number(req.params.id);
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
+      res.status(400).json({ error: "Booking ID must be a positive whole number." });
+      return;
+    }
+    const result = cancelBooking(db, res.locals.user!.id, id, now);
+    if (result === "missing-booking") {
+      res.status(404).json({ error: "Booking not found." });
+    } else if (result === "not-owner") {
+      res.status(403).json({ error: "Only the booking owner can cancel." });
+    } else if (result === "started") {
+      res.status(409).json({ error: "Event has already started." });
+    } else if (result === "already-cancelled") {
+      res.status(409).json({ error: "Booking is already cancelled." });
+    } else {
+      res.json(bookingResponse(result));
+    }
   });
 
   return router;

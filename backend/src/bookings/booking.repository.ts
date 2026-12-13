@@ -39,6 +39,27 @@ export function inTransaction<T>(db: DatabaseSync, operation: () => T): T {
   }
 }
 
+export function findBooking(db: DatabaseSync, bookingId: number) {
+  return db.prepare(`
+    SELECT b.*, e.starts_at FROM bookings b JOIN events e ON e.id = b.event_id
+    WHERE b.id = ?
+  `).get(bookingId) as (Booking & { user_id: number; starts_at: number }) | undefined;
+}
+
+export function markCancelled(db: DatabaseSync, bookingId: number, userId: number) {
+  return db.prepare(`
+    UPDATE bookings SET status = 'cancelled'
+    WHERE id = ? AND user_id = ? AND status = 'confirmed'
+    RETURNING id, event_id, tickets, total_price_paise, booked_at, status
+  `).get(bookingId, userId) as Booking | undefined;
+}
+
+export function restoreSeats(db: DatabaseSync, booking: Booking) {
+  const result = db.prepare("UPDATE events SET available_seats = available_seats + ? WHERE id = ?")
+    .run(booking.tickets, booking.event_id);
+  if (result.changes !== 1) throw new Error("Seat restoration failed");
+}
+
 export function findEvent(db: DatabaseSync, eventId: number) {
   return db.prepare("SELECT ticket_price_paise, starts_at, available_seats FROM events WHERE id = ?")
     .get(eventId) as { ticket_price_paise: number; starts_at: number; available_seats: number } | undefined;

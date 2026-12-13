@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
-import { deductSeats, findEvent, insertBooking, inTransaction } from "./booking.repository.ts";
+import {
+  deductSeats, findBooking, findEvent, insertBooking, inTransaction, markCancelled, restoreSeats,
+} from "./booking.repository.ts";
 
 function validRequest(input: unknown): input is { tickets: number } {
   return !!input && typeof input === "object" && Object.keys(input).length === 1
@@ -22,5 +24,19 @@ export function bookTickets(db: DatabaseSync, userId: number, eventId: number, b
 
     deductSeats(db, eventId, tickets);
     return insertBooking(db, userId, eventId, tickets, total, bookedAt);
+  });
+}
+
+export function cancelBooking(db: DatabaseSync, userId: number, bookingId: number, now: () => number) {
+  return inTransaction(db, () => {
+    const booking = findBooking(db, bookingId);
+    if (!booking) return "missing-booking" as const;
+    if (booking.user_id !== userId) return "not-owner" as const;
+    if (booking.starts_at <= now()) return "started" as const;
+
+    const cancelled = markCancelled(db, bookingId, userId);
+    if (!cancelled) return "already-cancelled" as const;
+    restoreSeats(db, cancelled);
+    return cancelled;
   });
 }

@@ -19,7 +19,7 @@ export function createApp(db: DatabaseSync, secret: string, now = Date.now) {
   app.use(express.json());
   app.use("/api/auth", authRoutes(db, secret));
   app.use("/api/events", eventRoutes(db, secret, now));
-  app.use("/api/bookings", bookingRoutes(db, secret));
+  app.use("/api/bookings", bookingRoutes(db, secret, now));
   app.use(handleError);
   return app;
 }
