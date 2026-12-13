@@ -1,0 +1,210 @@
+Frontrow verification | 13 December 2026 | IST | application revision 6854050
+
+Selected CLI output. Local clone paths replaced with <clone>. Repeated SQLite warnings, blank lines and trailing whitespace removed. The browser section is the smoke harness output.
+
+--- backend | npm ci and npm audit | exit 0 ---
+added 162 packages, and audited 163 packages in 5s
+
+53 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+found 0 vulnerabilities
+
+--- backend | npm test (run 1) | exit 0 ---
+> event-ticket-booking-backend@0.1.0 test
+> vitest run --maxWorkers=4
+ RUN  v4.1.12 <clone>/backend
+ Test Files  8 passed (8)
+      Tests  152 passed (152)
+   Start at  18:55:35
+   Duration  6.00s (transform 831ms, setup 0ms, import 5.71s, tests 13.35s, environment 1ms)
+
+--- backend | npm test (run 2) | exit 0 ---
+> event-ticket-booking-backend@0.1.0 test
+> vitest run --maxWorkers=4
+ RUN  v4.1.12 <clone>/backend
+ Test Files  8 passed (8)
+      Tests  152 passed (152)
+   Start at  18:56:11
+   Duration  5.54s (transform 706ms, setup 0ms, import 4.87s, tests 12.45s, environment 1ms)
+
+--- backend | npm run typecheck | exit 0 ---
+> event-ticket-booking-backend@0.1.0 typecheck
+> tsc --noEmit
+
+--- backend | npm run build | exit 0 ---
+> event-ticket-booking-backend@0.1.0 build
+> tsc -p tsconfig.build.json
+
+--- backend | V8 coverage | exit 0 ---
+> event-ticket-booking-backend@0.1.0 test
+> vitest run --maxWorkers=4 --coverage --coverage.provider=v8 --coverage.include=src/**/*.ts --coverage.reporter=text --coverage.reporter=json-summary
+ RUN  v4.1.12 <clone>/backend
+      Coverage enabled with v8
+ Test Files  8 passed (8)
+      Tests  152 passed (152)
+   Start at  18:49:31
+   Duration  5.45s (transform 564ms, setup 0ms, import 4.88s, tests 12.17s, environment 1ms)
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   89.52 |    89.89 |   93.82 |   90.31 |
+ src               |   59.37 |    52.17 |   66.66 |   61.29 |
+  app.ts           |   93.75 |    88.88 |     100 |   93.75 | 13
+  server.ts        |       0 |        0 |       0 |       0 | 4-17
+ src/auth          |   97.29 |    94.73 |     100 |     100 |
+  auth.service.ts  |   96.66 |    97.05 |     100 |     100 | 7
+  password.ts      |   94.11 |    84.61 |     100 |     100 | 9-24
+ src/bookings      |     100 |    98.18 |     100 |     100 |
+  ...repository.ts |     100 |     87.5 |     100 |     100 | 37
+ src/database      |   84.61 |    66.66 |     100 |   83.33 |
+  database.ts      |   84.61 |    66.66 |     100 |   83.33 | 50-51
+ src/events        |   97.17 |    95.48 |     100 |   98.69 |
+  ...repository.ts |    92.3 |    88.23 |     100 |    91.3 | 42,54
+  event.service.ts |   96.29 |    95.34 |     100 |     100 | 37,66,77,101
+ src/middleware    |   96.29 |       90 |     100 |   95.65 |
+  authenticate.ts  |   95.45 |    88.88 |     100 |   94.44 | 26
+ src/scripts       |       0 |        0 |       0 |       0 |
+  createAdmin.ts   |       0 |        0 |       0 |       0 | 7-36
+-------------------|---------|----------|---------|---------|-------------------
+=============================== Coverage summary ===============================
+Statements   : 89.52% ( 393/439 )
+Branches     : 89.89% ( 267/297 )
+Functions    : 93.82% ( 76/81 )
+Lines        : 90.31% ( 345/382 )
+================================================================================
+
+--- frontend | npm ci and npm audit | exit 0 ---
+added 139 packages, and audited 146 packages in 7s
+
+28 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+found 0 vulnerabilities
+
+--- frontend | npm test (run 1) | exit 0 ---
+> event-ticket-booking-frontend@0.1.0 test
+> vitest run
+ RUN  v4.1.12 <clone>/frontend
+ Test Files  6 passed (6)
+      Tests  34 passed (34)
+   Start at  18:55:44
+   Duration  23.65s (transform 563ms, setup 7.90s, import 2.79s, tests 28.83s, environment 29.81s)
+
+--- frontend | npm test (run 2) | exit 0 ---
+> event-ticket-booking-frontend@0.1.0 test
+> vitest run
+ RUN  v4.1.12 <clone>/frontend
+ Test Files  6 passed (6)
+      Tests  34 passed (34)
+   Start at  18:56:33
+   Duration  22.61s (transform 773ms, setup 5.66s, import 2.83s, tests 28.70s, environment 28.29s)
+
+--- frontend | npm run typecheck | exit 0 ---
+> event-ticket-booking-frontend@0.1.0 typecheck
+> tsc --noEmit
+
+--- frontend | npm run build | exit 0 ---
+> event-ticket-booking-frontend@0.1.0 build
+> vite build
+vite v8.4.2 building client environment for production...
+transforming...
+✓ 30 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:  0.29 kB
+dist/assets/index-CfGhJJhp.css   15.38 kB │ gzip:  4.52 kB
+dist/assets/index-Dfbap3P5.js   241.19 kB │ gzip: 75.21 kB
+✓ built in 286ms
+
+--- frontend | V8 coverage | exit 0 ---
+> event-ticket-booking-frontend@0.1.0 test
+> vitest run --coverage --coverage.provider=v8 --coverage.include=src/**/*.{ts,tsx} --coverage.reporter=text --coverage.reporter=json-summary
+ RUN  v4.1.12 <clone>/frontend
+      Coverage enabled with v8
+ Test Files  6 passed (6)
+      Tests  34 passed (34)
+   Start at  18:52:10
+   Duration  26.32s (transform 742ms, setup 6.17s, import 2.81s, tests 33.88s, environment 29.16s)
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   98.13 |    95.42 |   98.93 |   99.31 |
+ AdminEvents.tsx   |   98.41 |    94.23 |     100 |     100 | 62,105,131
+ App.tsx           |   95.65 |    89.47 |     100 |     100 | 24,42
+ Auth.tsx          |   97.05 |    96.96 |     100 |     100 | 14
+ Events.tsx        |     100 |       95 |     100 |     100 | 53
+ History.tsx       |     100 |    92.85 |     100 |     100 | 43
+ OrderForm.tsx     |     100 |    94.73 |     100 |     100 | 19
+ Results.tsx       |     100 |       80 |     100 |     100 | 21-22
+ api.ts            |   94.11 |    94.11 |   83.33 |   93.75 | 52
+ main.tsx          |       0 |      100 |     100 |       0 | 5
+ ...cketAction.tsx |   95.65 |    93.75 |     100 |     100 | 23
+-------------------|---------|----------|---------|---------|-------------------
+=============================== Coverage summary ===============================
+Statements   : 98.13% ( 316/322 )
+Branches     : 95.42% ( 271/284 )
+Functions    : 98.93% ( 93/94 )
+Lines        : 99.31% ( 291/293 )
+================================================================================
+
+--- Chrome smoke | exit 0 ---
+API on 3000, initial database empty, protected GET 401
+npm run create-admin and Vite on localhost:5173 OK
+Chrome 158.0.8127.109
+POST /api/auth/login 200
+GET /api/events 200
+GET /api/events 200
+POST /api/events 201
+GET /api/events 200
+PUT /api/events/1 200
+GET /api/events 200
+POST /api/events/1/add-seats 200
+GET /api/events 200
+POST /api/auth/register 201
+POST /api/auth/login 200
+GET /api/events 200
+GET /api/events/search 200
+POST /api/events/1/book 201
+GET /api/events/search 200
+GET /api/bookings/me 200
+POST /api/bookings/1/cancel 200
+GET /api/bookings/me 200
+GET /api/events 200
+POST /api/auth/login 200
+GET /api/events 200
+GET /api/events 200
+DELETE /api/events/1 409
+POST /api/events 201
+GET /api/events 200
+DELETE /api/events/2 204
+GET /api/events 200
+PASS 1366/768/375, both roles, 11 routes, persistence, restored seats, history, deletion and reload
+
+
+--- Earlier frontend run on 6f9a0e6 | exit 1 ---
+> event-ticket-booking-frontend@0.1.0 test
+> vitest run
+ RUN  v4.1.12 <clone>/frontend
+ ❯ tests/search.test.tsx (2 tests | 1 failed) 9351ms
+   × searches by name alone, combines filters as local days, and resets the list 5071ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/search.test.tsx > searches by name alone, combines filters as local days, and resets the list
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/search.test.tsx:5:1
+      3| import { json, session, show, signIn } from "./helpers";
+      4|
+      5| test("searches by name alone, combines filters as local days, and rese…
+       | ^
+      6|   const { user, fetcher } = await signIn(json([show]));
+      7|   const name = screen.getByLabelText("Event name");
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed | 5 passed (6)
+      Tests  1 failed | 32 passed (33)
+   Start at  18:43:18
+   Duration  45.91s (transform 2.47s, setup 22.49s, import 14.40s, tests 74.11s, environment 84.16s)
