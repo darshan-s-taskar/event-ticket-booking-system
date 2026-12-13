@@ -1,17 +1,16 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Router, type RequestHandler } from "express";
 import { authenticate } from "../middleware/authenticate.ts";
-import { parseEventId } from "../events/event.service.ts";
+import { formatPrice, parseId } from "../apiValues.ts";
 import { listUserBookings, type Booking } from "./booking.repository.ts";
 import { bookTickets, cancelBooking } from "./booking.service.ts";
 
 function bookingResponse(row: Booking) {
-  const paise = String(row.total_price_paise).padStart(3, "0");
   return {
     id: row.id,
     eventId: row.event_id,
     tickets: row.tickets,
-    totalPrice: paise.slice(0, -2) + "." + paise.slice(-2),
+    totalPrice: formatPrice(row.total_price_paise),
     bookedAt: new Date(row.booked_at).toISOString(),
     status: row.status,
   };
@@ -36,8 +35,8 @@ export function bookingRoutes(db: DatabaseSync, secret: string, now: () => numbe
   });
 
   router.post("/:id/cancel", (req, res) => {
-    const id = Number(req.params.id);
-    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
+    const id = parseId(req.params.id);
+    if (id === undefined) {
       res.status(400).json({ error: "Booking ID must be a positive whole number." });
       return;
     }
@@ -60,7 +59,7 @@ export function bookingRoutes(db: DatabaseSync, secret: string, now: () => numbe
 
 export function bookEvent(db: DatabaseSync, now: () => number): RequestHandler<{ id: string }> {
   return (req, res) => {
-    const id = parseEventId(req.params.id);
+    const id = parseId(req.params.id);
     if (id === undefined) {
       res.status(400).json({ error: "Event ID must be a positive whole number." });
       return;

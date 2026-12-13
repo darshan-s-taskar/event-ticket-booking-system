@@ -4,10 +4,11 @@ import { authenticate } from "../middleware/authenticate.ts";
 import { bookEvent } from "../bookings/booking.routes.ts";
 import { requireAdmin } from "../middleware/requireAdmin.ts";
 import { addSeats, deleteEvent, insertEvent, listUpcoming, toEventResponse, updateEvent } from "./event.repository.ts";
-import { parseEventId, parseEventUpdate, parseNewEvent, parseSearch, parseSeatsToAdd } from "./event.service.ts";
+import { parseEventUpdate, parseNewEvent, parseSearch, parseSeatsToAdd } from "./event.service.ts";
+import { parseId } from "../apiValues.ts";
 
 function readEventId(value: string, res: Response) {
-  const id = parseEventId(value);
+  const id = parseId(value);
   if (id === undefined) res.status(400).json({ error: "Event ID must be a positive whole number." });
   return id;
 }

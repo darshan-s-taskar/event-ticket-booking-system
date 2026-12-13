@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { formatPrice } from "../apiValues.ts";
 import type { EventDetails, EventFilters } from "./event.service.ts";
 
 type EventRow = {
@@ -86,7 +87,6 @@ export function listUpcoming(db: DatabaseSync, now: number, filters: EventFilter
 }
 
 export function toEventResponse(row: EventRow) {
-  const paise = String(row.ticket_price_paise).padStart(3, "0");
   return {
     id: row.id,
     eventCode: row.event_code,
@@ -94,7 +94,7 @@ export function toEventResponse(row: EventRow) {
     venue: row.venue,
     category: row.category,
     startsAt: new Date(row.starts_at).toISOString(),
-    ticketPrice: paise.slice(0, -2) + "." + paise.slice(-2),
+    ticketPrice: formatPrice(row.ticket_price_paise),
     availableSeats: row.available_seats,
   };
 }

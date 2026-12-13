@@ -85,11 +85,6 @@ export function parseSeatsToAdd(body: unknown) {
   return typeof seats === "number" && Number.isSafeInteger(seats) && seats > 0 ? seats : undefined;
 }
 
-export function parseEventId(value: string) {
-  const id = Number(value);
-  return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(id) ? id : undefined;
-}
-
 export function parseSearch(query: Record<string, unknown>): EventFilters | { error: string } {
   const filters: EventFilters = {};
   for (const key of ["name", "venue", "category"] as const) {
