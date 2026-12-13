@@ -176,3 +176,44 @@ test("edit allows correcting duplicate codes and rescheduling in local time", as
     eventCode: show.eventCode, startsAt: new Date(2099, 4, 1, 16, 15).toISOString(),
   });
 });
+
+test("adding seats sends a single authenticated increment and reloads server inventory", async () => {
+  const { user, fetcher } = await manage();
+  await user.click(button("Add seats"));
+  const quantity = screen.getByLabelText("Seats to add");
+  expect(quantity).toHaveFocus();
+  const pending = pendingResponse();
+  fetcher.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(json([{ ...show, availableSeats: 57 }]));
+  await user.type(quantity, "50");
+  await user.dblClick(button("Confirm addition"));
+  expect(button("Adding…")).toBeDisabled();
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  const [path, options] = fetcher.mock.calls[3];
+  expect(path).toBe("/api/events/42/add-seats");
+  expect(options?.method).toBe("POST");
+  expect(new Headers(options?.headers).get("Authorization") === "Bearer " + admin.token).toBe(true);
+  expect(JSON.parse(String(options?.body))).toEqual({ seats: 50 });
+  pending.resolve(json({ ...show, availableSeats: 58 }));
+  expect(await screen.findByText("57 available")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(/50 seats added/i);
+});
+
+test("adding seats blocks invalid quantities and lets admins correct an inventory overflow", async () => {
+  const { user, fetcher } = await manage();
+  await user.click(button("Add seats"));
+  const field = screen.getByLabelText("Seats to add");
+  for (const value of ["", "0", "-1", "1.5", "1e2", "9007199254740992"]) {
+    fireEvent.change(field, { target: { value } });
+    await user.click(button("Confirm addition"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/positive whole number/i);
+  }
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  fetcher.mockResolvedValueOnce(json({ error: "Seat availability would exceed the supported limit." }, 409));
+  fireEvent.change(field, { target: { value: "12" } });
+  await user.click(button("Confirm addition"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/supported limit/i);
+  expect(field).toHaveValue("12");
+  await user.click(button("Cancel"));
+  expect(button("Add seats")).toHaveFocus();
+  expect(screen.getByText("8 available")).toBeVisible();
+});
