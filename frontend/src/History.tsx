@@ -1,39 +1,26 @@
 import { useState } from "react";
-import { messageFor, type Booking, type CustomerApi, type EventInfo } from "./api";
+import { useTicketAction, type PageProps } from "./useTicketAction";
+import type { Booking, EventInfo } from "./api";
 import { Results } from "./Results";
 import { EventDetails, inr, useStarted } from "./Ticket";
 
 type RecordWithEvent = Booking & { event: EventInfo };
 
-type Props = { api: CustomerApi; busy: boolean; setBusy: (value: boolean) => void };
+export function History({ api, busy, setBusy }: PageProps) {
+  const action = useTicketAction(busy, setBusy);
 
-export function History({ api, busy, setBusy }: Props) {
-  const [revision, setRevision] = useState(0);
-  const [notice, setNotice] = useState("");
-  const [problem, setProblem] = useState("");
-
-  async function cancel(entry: RecordWithEvent) {
-    if (busy || Date.now() >= Date.parse(entry.event.startsAt)) return;
-    setBusy(true);
-    setNotice("");
-    setProblem("");
-    try {
+  function cancel(entry: RecordWithEvent) {
+    action.submit(entry.event.startsAt, async () => {
       await api("/bookings/" + entry.id + "/cancel", { method: "POST" });
-      setNotice("Booking cancelled for " + entry.event.name + ".");
-    } catch (err) {
-      setProblem(messageFor(err));
-    } finally {
-      setBusy(false);
-      setRevision(value => value + 1);
-    }
+      return "Booking cancelled for " + entry.event.name + ".";
+    });
   }
 
   return (
     <>
       <h1>My bookings</h1>
-      {notice && <p role="status">{notice}</p>}
-      {problem && <p role="alert">{problem}</p>}
-      <Results<RecordWithEvent> key={revision} api={api} path="/bookings/me" empty="No bookings yet.">
+      {action.feedback}
+      <Results<RecordWithEvent> key={action.revision} api={api} path="/bookings/me" empty="No bookings yet.">
         {entry => <BookingRow key={entry.id} entry={entry} busy={busy} cancel={cancel} />}
       </Results>
     </>

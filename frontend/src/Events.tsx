@@ -1,34 +1,22 @@
 import { useState } from "react";
 import { Results } from "./Results";
-import { messageFor, type Booking, type CustomerApi, type UpcomingEvent } from "./api";
+import { useTicketAction, type PageProps } from "./useTicketAction";
+import type { Booking, UpcomingEvent } from "./api";
 import { OrderForm } from "./OrderForm";
 import { EventDetails, inr, useStarted } from "./Ticket";
 import { Search } from "./Search";
 
-type Props = { api: CustomerApi; busy: boolean; setBusy: (value: boolean) => void };
-
-export function Events({ api, busy, setBusy }: Props) {
-  const [revision, setRevision] = useState(0);
+export function Events({ api, busy, setBusy }: PageProps) {
+  const action = useTicketAction(busy, setBusy);
   const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState("");
-  const [problem, setProblem] = useState("");
 
-  async function book(event: UpcomingEvent, tickets: number) {
-    if (busy || Date.now() >= Date.parse(event.startsAt)) return;
-    setBusy(true);
-    setNotice("");
-    setProblem("");
-    try {
+  function book(event: UpcomingEvent, tickets: number) {
+    action.submit(event.startsAt, async () => {
       const result = await api<Booking>("/events/" + event.id + "/book", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tickets }),
       });
-      setNotice("Booking confirmed for " + event.name + " · " + inr(result.totalPrice));
-    } catch (err) {
-      setProblem(messageFor(err));
-    } finally {
-      setBusy(false);
-      setRevision(value => value + 1);
-    }
+      return "Booking confirmed for " + event.name + " · " + inr(result.totalPrice);
+    });
   }
 
   return (
@@ -37,14 +25,11 @@ export function Events({ api, busy, setBusy }: Props) {
       <fieldset disabled={busy}>
         <Search onSearch={value => {
           setQuery(value);
-          setProblem("");
-          setNotice("");
-          setRevision(revision + 1);
+          action.reset();
         }} />
       </fieldset>
-      {notice && <p role="status">{notice}</p>}
-      {problem && <p role="alert">{problem}</p>}
-      <Results<UpcomingEvent> key={revision} api={api} path={query ? "/events/search?" + query : "/events"}
+      {action.feedback}
+      <Results<UpcomingEvent> key={action.revision} api={api} path={query ? "/events/search?" + query : "/events"}
         empty={query ? "No matching events. Try a different search." : "No upcoming events."}>
         {event => <EventRow key={event.id} event={event} busy={busy} book={book} />}
       </Results>
