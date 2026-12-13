@@ -1,5 +1,32 @@
 export type User = { id: number; email: string; role: "user" | "admin" };
 export type Session = { user: User; token: string };
+export type EventInfo = {
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  startsAt: string;
+};
+export type UpcomingEvent = EventInfo & {
+  id: number;
+  ticketPrice: string;
+  availableSeats: number;
+};
+
+export function customerApi(token: string, expire: () => void) {
+  return async function authorized<T>(path: string, options: RequestInit = {}) {
+    const headers = new Headers(options.headers);
+    headers.set("Authorization", "Bearer " + token);
+    try {
+      return await request<T>(path, { ...options, headers });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) expire();
+      throw error;
+    }
+  };
+}
+
+export type CustomerApi = ReturnType<typeof customerApi>;
 
 export class ApiError extends Error {
   readonly status: number;

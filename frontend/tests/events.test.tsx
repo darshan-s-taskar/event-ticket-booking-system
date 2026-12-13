@@ -36,11 +36,13 @@ test("disables sold-out and started events and closes sales at the start time", 
   await signIn(pending.promise);
   vi.useFakeTimers({ now: Date.parse(show.startsAt) - 1000 });
   await act(async () => pending.resolve(json([
-    show, { ...show, id: 2, availableSeats: 0 }, { ...show, id: 3, startsAt: "2020-02-01T00:00:00Z" },
+    show, { ...show, id: 2, availableSeats: 0, startsAt: "2099-06-21T15:00:00Z" },
+    { ...show, id: 3, startsAt: "2020-02-01T00:00:00Z" },
   ])));
   expect(screen.getByRole("button", { name: "Sold out" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Started" })).toBeDisabled();
   act(() => vi.advanceTimersByTime(1000));
   expect(screen.getAllByRole("button", { name: "Started" })).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Sold out" })).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
 });

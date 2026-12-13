@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { messageFor, request, type Session, type User } from "./api";
 
-export function Auth({ onLogin }: { onLogin: (session: Session) => void }) {
+export function Auth({ onLogin, expired }: { onLogin: (session: Session) => void; expired: boolean }) {
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(expired ? "Your session expired. Please sign in again." : "");
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
 
