@@ -255,6 +255,22 @@ test("cancel rolls back the status change if restoring seats fails", async ({ db
   expect(inventory(db)).toBe(3);
 });
 
+test.for(["book", "cancel"])("a skipped seat update cannot commit a %s operation", async (action, { db }) => {
+  const { api, owner } = setup(db);
+  if (action === "cancel") {
+    await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201);
+  }
+  const seatsBefore = inventory(db);
+  const bookingsBefore = records(db);
+  db.exec("CREATE TEMP TRIGGER skip_seats BEFORE UPDATE OF available_seats ON events BEGIN SELECT RAISE(IGNORE); END");
+
+  const attempt = action === "book" ? api.post(book).send({ tickets: 2 }) : api.post(cancel);
+  await attempt.set("Authorization", owner).expect(500, { error: "Internal server error." });
+  expect(inventory(db)).toBe(seatsBefore);
+  expect(records(db)).toEqual(bookingsBefore);
+  expect(db.isTransaction).toBe(false);
+});
+
 test("capacity reserves room to cancel every confirmed booking after admin seat additions", async ({ db }) => {
   const limit = Number.MAX_SAFE_INTEGER;
   const { api, owner, other, admin } = setup(db, limit - 2);
