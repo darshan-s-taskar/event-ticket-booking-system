@@ -273,3 +273,16 @@ test.each([401, 403, 404])("admin write handles HTTP %i without leaving stale co
   }
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
 });
+
+test("a lost seat response reloads inventory and warns against submitting twice", async () => {
+  const { user, fetcher } = await manage();
+  await user.click(button("Add seats"));
+  await user.type(screen.getByLabelText("Seats to add"), "5");
+  fetcher.mockRejectedValueOnce(new TypeError("Connection interrupted"))
+    .mockResolvedValueOnce(json([{ ...show, availableSeats: 13 }]));
+  await user.click(button("Confirm addition"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/check.*before retrying/i);
+  expect(await screen.findByText("13 available")).toBeVisible();
+  expect(fetcher.mock.calls[4][0]).toBe("/api/events");
+  expect(fetcher).toHaveBeenCalledTimes(5);
+});
