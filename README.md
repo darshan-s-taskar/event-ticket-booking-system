@@ -22,8 +22,9 @@ for the Incubyte TDD Kata assessment.
 
 ## Project Status
 
-The backend and the Frontrow customer application are available. Admin event
-management currently uses the API. The admin interface is planned for M6.
+Frontrow supports customer bookings and administrator event management in
+one React application. Express authorizes each request and stores accounts,
+events and booking history in SQLite.
 
 ## Run locally
 
@@ -38,13 +39,10 @@ Run `cd backend` and `npm ci`. For a new setup, copy `.env.example` to
 least 32 bytes. Keep the file out of Git. Start the API with `npm run dev`
 on port 3000. By default it creates `backend/data/tickets.sqlite`.
 
-An empty database has no events. To add one, run `npm run create-admin`
-from `backend` in another terminal. Enter credentials at the hidden prompts.
-Use that account with `POST /api/auth/login` in an API client and use its
-bearer token with `POST /api/events` as described below. Choose a future
-start time. Public registration always creates a regular user.
+An empty database has no events. Provision an administrator below to add
+the first upcoming event.
 
-### Customer application
+### Frontrow application
 
 ```sh
 cd frontend
@@ -94,6 +92,57 @@ These Chrome captures use sample events in a temporary SQLite database.
 [Mobile events](docs/screenshots/phone-events.jpg) · [Mobile cancellation](docs/screenshots/cancel.jpg)
 
 The sign-in page uses a [concert photograph by Joshua Hoehne on Unsplash](https://unsplash.com/photos/concert-crowd-with-hands-raised-under-stage-lights-oqT3wEEu3ds).
+
+## Administrator setup and workflows
+
+In a separate local terminal, use the same backend configuration and database
+as the running server. From the project root, run the following commands.
+
+```sh
+cd backend
+npm run create-admin
+```
+
+Enter an unused email address and a nonblank password of 8–128 characters
+at the hidden prompts. Keep credentials out of command arguments, screenshots
+and Git. The command creates a new account using the backend's password
+hashing. It cannot promote an existing account. Public registration always
+creates a regular user.
+
+Sign in through Frontrow. Administrators can use **Events** and **My bookings**
+as customers and see a third tab, **Manage events**. The login response
+controls navigation. The server checks the current database role on every
+admin request. If access is revoked, a `403` closes management and keeps the
+customer session. A protected `401` returns the user to sign-in.
+
+- **New event** requires a title, unique code, category, venue, local start,
+  INR price and initial available seats. The server assigns the ID. Zero is
+  valid for price and initial availability. Choose a future start to make
+  the event visible in the upcoming list.
+- **Edit** starts with the existing details. Prices travel as decimal strings
+  with up to two fractional digits. Start times use the browser's local
+  timezone and are sent in UTC. An unchanged start preserves the original
+  instant. Saving never sends a seat count. A duplicate code leaves the
+  form open for correction.
+- **Add seats** increases availability by a positive whole number. The server
+  checks the inventory limit, including room for future cancellations.
+- **Delete** asks for explicit confirmation. **Keep event** receives focus
+  first. Both confirmed and cancelled booking records prevent deletion.
+
+Management uses the same upcoming list and search filters as the customer
+dashboard. Sold-out events are included. Past events have no listing endpoint.
+Changes reload the current search, so an edited or newly created event may
+fall outside the active filters. A missing event closes its form and refreshes
+the list. While a request is pending the controls are locked. If the outcome
+is uncertain, check the refreshed data before retrying.
+
+### Administrator screenshots
+
+![Manage upcoming events in Frontrow](docs/screenshots/admin-events.jpg)
+
+[Create](docs/screenshots/admin-create.jpg) · [Edit on tablet](docs/screenshots/admin-edit.jpg) ·
+[Mobile list](docs/screenshots/admin-mobile.jpg) · [Add seats](docs/screenshots/admin-seats.jpg) ·
+[Delete confirmation](docs/screenshots/admin-delete.jpg) · [Booking conflict](docs/screenshots/admin-conflict.jpg)
 
 ## Events API
 
@@ -200,3 +249,12 @@ Codex reset the form when reloading inventory and verified the fix.
 Codex also ran headless Chrome through Vite against Express and temporary
 SQLite databases, captured the screens above and checked booking, cancellation,
 session loss, conflicts and responsive widths. These were automated checks.
+
+For M6, OpenAI Codex wrote role and interaction tests, implemented the
+administrator screens and reused Frontrow's API client and event search.
+Codex ran Chrome against Express with isolated temporary SQLite databases.
+The local provisioning command created a test administrator. A separate
+customer booked and cancelled tickets so the deletion restriction could
+be checked in both states. Reviewing tablet screenshots exposed a duplicate
+code warning that stayed visible after correction. Codex reproduced it in
+a failing test, fixed the feedback and repeated the browser checks.
