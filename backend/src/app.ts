@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import express, { type ErrorRequestHandler } from "express";
 import { authRoutes } from "./auth/auth.routes.ts";
+import { eventRoutes } from "./events/event.routes.ts";
 
 const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error.type === "entity.parse.failed") {
@@ -16,6 +17,7 @@ export function createApp(db: DatabaseSync, secret: string) {
   const app = express();
   app.use(express.json());
   app.use("/api/auth", authRoutes(db, secret));
+  app.use("/api/events", eventRoutes(db, secret));
   app.use(handleError);
   return app;
 }
