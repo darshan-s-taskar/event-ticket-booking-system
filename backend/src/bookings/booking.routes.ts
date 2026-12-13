@@ -1,7 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { RequestHandler } from "express";
+import { Router, type RequestHandler } from "express";
+import { authenticate } from "../middleware/authenticate.ts";
 import { parseEventId } from "../events/event.service.ts";
-import type { Booking } from "./booking.repository.ts";
+import { listUserBookings, type Booking } from "./booking.repository.ts";
 import { bookTickets } from "./booking.service.ts";
 
 function bookingResponse(row: Booking) {
@@ -14,6 +15,27 @@ function bookingResponse(row: Booking) {
     bookedAt: new Date(row.booked_at).toISOString(),
     status: row.status,
   };
+}
+
+export function bookingRoutes(db: DatabaseSync, secret: string) {
+  const router = Router();
+  router.use(authenticate(db, secret));
+
+  router.get("/me", (_req, res) => {
+    const rows = listUserBookings(db, res.locals.user!.id);
+    res.json(rows.map((row) => ({
+      ...bookingResponse(row),
+      event: {
+        eventCode: row.event_code,
+        name: row.name,
+        venue: row.venue,
+        category: row.category,
+        startsAt: new Date(row.starts_at).toISOString(),
+      },
+    })));
+  });
+
+  return router;
 }
 
 export function bookEvent(db: DatabaseSync, now: () => number): RequestHandler<{ id: string }> {

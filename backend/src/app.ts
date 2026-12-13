@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import express, { type ErrorRequestHandler } from "express";
 import { authRoutes } from "./auth/auth.routes.ts";
+import { bookingRoutes } from "./bookings/booking.routes.ts";
 import { eventRoutes } from "./events/event.routes.ts";
 
 const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
@@ -18,6 +19,7 @@ export function createApp(db: DatabaseSync, secret: string, now = Date.now) {
   app.use(express.json());
   app.use("/api/auth", authRoutes(db, secret));
   app.use("/api/events", eventRoutes(db, secret, now));
+  app.use("/api/bookings", bookingRoutes(db, secret));
   app.use(handleError);
   return app;
 }

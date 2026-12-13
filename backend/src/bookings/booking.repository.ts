@@ -9,6 +9,24 @@ export type Booking = {
   status: "confirmed" | "cancelled";
 };
 
+type HistoryRow = Booking & {
+  event_code: string;
+  name: string;
+  venue: string;
+  category: string;
+  starts_at: number;
+};
+
+export function listUserBookings(db: DatabaseSync, userId: number) {
+  return db.prepare(`
+    SELECT b.id, b.event_id, b.tickets, b.total_price_paise, b.booked_at, b.status,
+           e.event_code, e.name, e.venue, e.category, e.starts_at
+    FROM bookings b JOIN events e ON e.id = b.event_id
+    WHERE b.user_id = ?
+    ORDER BY b.booked_at DESC, b.id DESC
+  `).all(userId) as HistoryRow[];
+}
+
 export function inTransaction<T>(db: DatabaseSync, operation: () => T): T {
   db.exec("BEGIN IMMEDIATE");
   try {
