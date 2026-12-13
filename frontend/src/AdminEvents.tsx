@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { messageFor, type UpcomingEvent } from "./api";
 import { EventForm, type EventInput } from "./EventForm";
+import { SeatForm } from "./SeatForm";
 import { Results } from "./Results";
 import { Search } from "./Search";
 import { EventDetails, inr } from "./Ticket";
 import type { PageProps } from "./useTicketAction";
 
-type Action = { kind: "create" } | { kind: "edit"; event: UpcomingEvent };
+type Action = { kind: "create" } | { kind: "edit" | "seats"; event: UpcomingEvent };
 
 export function AdminEvents({ api, busy, setBusy }: PageProps) {
   const [query, setQuery] = useState("");
@@ -31,17 +32,12 @@ export function AdminEvents({ api, busy, setBusy }: PageProps) {
     setAction(next);
   }
 
-  async function save(data: EventInput) {
+  async function submit(send: () => Promise<string>) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const editing = action?.kind === "edit";
-      const path = editing ? "/events/" + action.event.id : "/events";
-      const saved = await api<UpcomingEvent>(path, {
-        method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
-      });
-      setNotice(saved.name + (editing ? " updated." : " created."));
+      setNotice(await send());
       setAction(undefined);
       setRevision(value => value + 1);
     } catch (err) {
@@ -51,10 +47,32 @@ export function AdminEvents({ api, busy, setBusy }: PageProps) {
     }
   }
 
+  function save(data: EventInput) {
+    submit(async () => {
+      const editing = action?.kind === "edit";
+      const path = editing ? "/events/" + action.event.id : "/events";
+      const saved = await api<UpcomingEvent>(path, {
+        method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+      });
+      return saved.name + (editing ? " updated." : " created.");
+    });
+  }
+
+  function addSeats(event: UpcomingEvent, seats: number) {
+    submit(async () => {
+      await api("/events/" + event.id + "/add-seats", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seats }),
+      });
+      return seats + (seats === 1 ? " seat" : " seats") + " added to " + event.name + ".";
+    });
+  }
+
+  const form = { busy, error, cancel: () => setAction(undefined) };
   return (
     <>
-      {action && <EventForm event={action.kind === "edit" ? action.event : undefined}
-        busy={busy} error={error} save={save} cancel={() => setAction(undefined)} />}
+      {action?.kind === "seats" && <SeatForm {...form} event={action.event} add={addSeats} />}
+      {(action?.kind === "create" || action?.kind === "edit") &&
+        <EventForm {...form} event={action.kind === "edit" ? action.event : undefined} save={save} />}
       <div hidden={Boolean(action)}>
         <div className="manage-heading">
           <h1>Manage events</h1>
@@ -78,6 +96,7 @@ export function AdminEvents({ api, busy, setBusy }: PageProps) {
                     <span>{event.availableSeats} available</span>
                   </div>
                   <button className="outline-btn" onClick={e => open(e.currentTarget, { kind: "edit", event })}>Edit</button>
+                  <button className="outline-btn" onClick={e => open(e.currentTarget, { kind: "seats", event })}>Add seats</button>
                 </div>
               </div>
             </article>
