@@ -136,3 +136,32 @@ test("booking conflict after a successful purchase preserves the original record
   expect(inventory(db)).toBe(2);
   expect(records(db)).toEqual(before);
 });
+
+const history = "/api/bookings/me";
+const eventInfo = {
+  eventCode: event.eventCode, name: event.name, venue: event.venue, category: event.category, startsAt,
+};
+
+test("history requires a valid JWT and returns an empty list for a new user", async ({ db }) => {
+  const { api, owner } = setup(db);
+  await api.get(history).expect(401);
+  await api.get(history).set("Authorization", "Bearer invalid").expect(401);
+  await api.get(history).set("Authorization", owner).expect(200, []);
+});
+
+test("history stays private and preserves prices after an administrator edits an event", async ({ db }) => {
+  const { api, owner, other, admin, clock } = setup(db, 4);
+  await api.post(book).set("Authorization", owner).send({ tickets: 2 }).expect(201, confirmed);
+  await api.put("/api/events/1").set("Authorization", admin)
+    .send({ ...event, ticketPrice: "25.05" }).expect(200);
+  const second = { ...confirmed, id: 2, tickets: 1, totalPrice: "25.05" };
+  await api.post(book).set("Authorization", owner).send({ tickets: 1 }).expect(201, second);
+  await api.post(book).set("Authorization", other).send({ tickets: 1 }).expect(201);
+  clock.time = start + 1;
+
+  await api.get(history).query({ userId: 2 }).set("Authorization", owner)
+    .expect(200, [{ ...second, event: eventInfo }, { ...confirmed, event: eventInfo }]);
+  await api.get(history).set("Authorization", other).expect(200, [{ ...second, id: 3, event: eventInfo }]);
+  await api.get(history).query({ userId: 1 }).set("Authorization", admin).expect(200, []);
+  expect(records(db).map((row) => row.total_price_paise)).toEqual([2002, 2505, 2505]);
+});
