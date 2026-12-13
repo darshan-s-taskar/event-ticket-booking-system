@@ -23,6 +23,7 @@ export function insertEvent(db: DatabaseSync, event: EventDetails & { availableS
 }
 
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
+const SQLITE_CONSTRAINT_FOREIGNKEY = 787;
 
 export function updateEvent(db: DatabaseSync, id: number, event: EventDetails) {
   try {
@@ -36,6 +37,18 @@ export function updateEvent(db: DatabaseSync, id: number, event: EventDetails) {
   } catch (error) {
     if (error instanceof Error && "errcode" in error && error.errcode === SQLITE_CONSTRAINT_UNIQUE) {
       return "duplicate-code";
+    }
+    throw error;
+  }
+}
+
+export function deleteEvent(db: DatabaseSync, id: number) {
+  try {
+    const result = db.prepare("DELETE FROM events WHERE id = ?").run(id);
+    return result.changes === 1 ? "deleted" : "missing";
+  } catch (error) {
+    if (error instanceof Error && "errcode" in error && error.errcode === SQLITE_CONSTRAINT_FOREIGNKEY) {
+      return "referenced";
     }
     throw error;
   }
