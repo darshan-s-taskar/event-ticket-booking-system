@@ -30,12 +30,15 @@ export function EventForm({ event, busy, error, setError, cancel, save }: Props)
     const venue = text("venue");
     const category = text("category");
     const ticketPrice = text("ticketPrice");
-    const start = new Date(text("startsAt"));
+    const local = text("startsAt");
+    const start = new Date(local);
     const seats = text("availableSeats");
-    if (!eventCode || !name || !venue || !category || !text("startsAt") || !ticketPrice || (!event && !seats)) {
+    if (!eventCode || !name || !venue || !category || !local || !ticketPrice || (!event && !seats)) {
       return setError("All event fields are required.");
     }
-    if (!Number.isFinite(start.getTime()) || start.getFullYear() > 9999) {
+    // Date normalizes skipped daylight-saving times instead of reporting an invalid date.
+    if (!Number.isFinite(start.getTime()) || start.getUTCFullYear() > 9999 ||
+        localStart(start).slice(0, 16) !== local.slice(0, 16)) {
       return setError("Choose a valid local start date and time.");
     }
     if (!Number.isSafeInteger(parsePrice(ticketPrice))) {
