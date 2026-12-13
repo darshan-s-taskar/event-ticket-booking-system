@@ -75,9 +75,11 @@ export function deductSeats(db: DatabaseSync, eventId: number, tickets: number) 
 
 export function insertBooking(db: DatabaseSync, userId: number, eventId: number,
   tickets: number, total: number, bookedAt: number) {
-  return db.prepare(`
+  const booking = db.prepare(`
     INSERT INTO bookings (user_id, event_id, tickets, total_price_paise, booked_at, status)
     VALUES (?, ?, ?, ?, ?, 'confirmed')
     RETURNING id, event_id, tickets, total_price_paise, booked_at, status
-  `).get(userId, eventId, tickets, total, bookedAt) as Booking;
+  `).get(userId, eventId, tickets, total, bookedAt) as Booking | undefined;
+  if (!booking) throw new Error("Booking insertion failed");
+  return booking;
 }
